@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pre-IFM Intercept Layer — Design & Architecture</title>
+<style>
+  /* ── Reset & base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+         font-size: 14px; line-height: 1.7; color: #172B4D; background: #fff; padding: 40px; max-width: 1100px; margin: 0 auto; }
+
+  /* ── Typography ── */
+  h1 { font-size: 28px; font-weight: 700; color: #0052CC; margin-bottom: 6px; }
+  h2 { font-size: 20px; font-weight: 700; color: #0052CC; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 2px solid #0052CC; }
+  h3 { font-size: 16px; font-weight: 700; color: #172B4D; margin: 24px 0 8px; }
+  h4 { font-size: 14px; font-weight: 700; color: #172B4D; margin: 16px 0 6px; }
+  p  { margin-bottom: 12px; }
+  ul, ol { margin: 8px 0 12px 24px; }
+  li { margin-bottom: 5px; }
+  code { background: #F4F5F7; padding: 2px 6px; border-radius: 3px; font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; color: #172B4D; }
+  pre { background: #F4F5F7; border-radius: 4px; padding: 16px; overflow-x: auto; margin: 12px 0 16px; font-size: 12px; line-height: 1.6; border-left: 3px solid #0052CC; }
+  pre code { background: none; padding: 0; }
+  strong { font-weight: 700; }
+  a { color: #0052CC; }
+
+  /* ── Confluence-style macros ── */
+  .page-meta { background: #F4F5F7; border-radius: 4px; padding: 14px 18px; margin-bottom: 28px; font-size: 12px; color: #5E6C84; }
+  .page-meta span { margin-right: 24px; }
+  .page-meta strong { color: #172B4D; }
+
+  .toc { background: #F4F5F7; border-radius: 4px; padding: 16px 20px; margin-bottom: 32px; display: inline-block; min-width: 300px; }
+  .toc-title { font-weight: 700; font-size: 13px; color: #5E6C84; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 10px; }
+  .toc ol { margin-left: 18px; }
+  .toc li { font-size: 13px; margin-bottom: 4px; }
+  .toc a { text-decoration: none; color: #0052CC; }
+  .toc a:hover { text-decoration: underline; }
+
+  /* Info / Warning / Note panels */
+  .panel { border-radius: 4px; padding: 14px 18px; margin: 16px 0; border-left: 4px solid; }
+  .panel-info    { background: #DEEBFF; border-color: #0052CC; }
+  .panel-warning { background: #FFFAE6; border-color: #FF991F; }
+  .panel-success { background: #E3FCEF; border-color: #00875A; }
+  .panel-error   { background: #FFEBE6; border-color: #DE350B; }
+  .panel-title   { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+  .panel-info    .panel-title { color: #0052CC; }
+  .panel-warning .panel-title { color: #FF991F; }
+  .panel-success .panel-title { color: #00875A; }
+  .panel-error   .panel-title { color: #DE350B; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 20px; font-size: 13px; }
+  thead tr { background: #0052CC; color: #fff; }
+  thead th { padding: 10px 14px; text-align: left; font-weight: 700; }
+  tbody tr:nth-child(even) { background: #F4F5F7; }
+  tbody tr:hover { background: #DEEBFF; }
+  td, tbody th { padding: 9px 14px; border-bottom: 1px solid #DFE1E6; vertical-align: top; }
+
+  /* Status badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .badge-red    { background: #FFEBE6; color: #DE350B; }
+  .badge-amber  { background: #FFFAE6; color: #974F0C; }
+  .badge-green  { background: #E3FCEF; color: #006644; }
+  .badge-blue   { background: #DEEBFF; color: #0747A6; }
+  .badge-purple { background: #EAE6FF; color: #403294; }
+  .badge-gray   { background: #F4F5F7; color: #5E6C84; }
+
+  /* Architecture flow boxes */
+  .flow-container { display: flex; flex-direction: column; align-items: center; gap: 0; margin: 20px 0; }
+  .flow-box { width: 100%; max-width: 700px; border-radius: 6px; padding: 12px 20px; text-align: center; font-size: 13px; border: 1px solid; }
+  .flow-existing  { background: #F4F5F7; border-color: #97A0AF; color: #172B4D; }
+  .flow-new       { background: #EAE6FF; border-color: #5243AA; color: #172B4D; }
+  .flow-gate      { background: #DEEBFF; border-color: #0052CC; color: #172B4D; }
+  .flow-block     { background: #FFEBE6; border-color: #DE350B; color: #172B4D; }
+  .flow-pass      { background: #E3FCEF; border-color: #00875A; color: #172B4D; }
+  .flow-arrow     { font-size: 20px; color: #5E6C84; line-height: 1; margin: 2px 0; }
+  .flow-box-title { font-weight: 700; margin-bottom: 2px; }
+  .flow-box-sub   { font-size: 11px; color: #5E6C84; }
+  .flow-row       { display: flex; gap: 12px; width: 100%; max-width: 700px; }
+  .flow-row .flow-box { flex: 1; }
+
+  /* Gate cards */
+  .gate-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin: 16px 0; }
+  .gate-card { border-radius: 6px; padding: 16px; border: 1px solid #DFE1E6; background: #fff; }
+  .gate-card h4 { margin-top: 0; }
+  .gate-A { border-top: 4px solid #DE350B; }
+  .gate-B { border-top: 4px solid #FF991F; }
+  .gate-C { border-top: 4px solid #5243AA; }
+
+  /* ROI box */
+  .roi-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .roi-card { background: #0052CC; color: #fff; border-radius: 6px; padding: 16px; text-align: center; }
+  .roi-number { font-size: 28px; font-weight: 700; display: block; }
+  .roi-label  { font-size: 11px; opacity: .85; margin-top: 4px; }
+
+  /* Section divider */
+  hr { border: none; border-top: 1px solid #DFE1E6; margin: 32px 0; }
+
+  /* Routing table color rows */
+  .route-skip   { background: #E3FCEF !important; }
+  .route-normal { background: #FFFAE6 !important; }
+  .route-high   { background: #FFEBE6 !important; }
+
+  /* Rail tag */
+  .rail { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; margin: 1px; }
+  .rail-ach    { background: #DEEBFF; color: #0747A6; }
+  .rail-fednow { background: #E3FCEF; color: #006644; }
+  .rail-swift  { background: #EAE6FF; color: #403294; }
+
+  @media print {
+    body { padding: 20px; }
+    .flow-container, .gate-grid, .roi-grid { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ PAGE HEADER ══ -->
+<h1>Pre-IFM Intercept Layer</h1>
+<p style="font-size:16px;color:#5E6C84;margin-bottom:16px;">Design, Architecture &amp; Hackathon Proposal — Fraud Engineering</p>
+
+<div class="page-meta">
+  <span><strong>Status:</strong> <span class="badge badge-purple">Proposal</span></span>
+  <span><strong>Rails:</strong> <span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow / RTP</span> <span class="rail rail-swift">SWIFT</span></span>
+  <span><strong>Stack:</strong> Java / Spring Boot · Python / FastAPI · Redis · PostgreSQL</span>
+  <span><strong>Owner:</strong> Fraud Engineering Team</span>
+  <span><strong>Last updated:</strong> March 2026</span>
+</div>
+
+<!-- ══ TOC ══ -->
+<div class="toc">
+  <div class="toc-title">Table of Contents</div>
+  <ol>
+    <li><a href="#overview">Overview &amp; Problem Statement</a></li>
+    <li><a href="#current-state">Current State Pipeline</a></li>
+    <li><a href="#architecture">Pre-IFM Intercept Architecture</a></li>
+    <li><a href="#gate-a">Gate A — Hard Block Rules</a></li>
+    <li><a href="#gate-b">Gate B — Signal Enrichment</a></li>
+    <li><a href="#gate-c">Gate C — ML Pre-Scorer</a></li>
+    <li><a href="#routing">Routing Decision Logic</a></li>
+    <li><a href="#rail-specific">Rail-Specific Considerations</a></li>
+    <li><a href="#implementation">Implementation Guide</a></li>
+    <li><a href="#roi">ROI &amp; Business Case</a></li>
+    <li><a href="#demo">Hackathon Demo Script</a></li>
+    <li><a href="#risks">Risks &amp; Mitigations</a></li>
+    <li><a href="#dependencies">Dependencies &amp; Prerequisites</a></li>
+  </ol>
+</div>
+
+<!-- ══ 1. OVERVIEW ══ -->
+<h2 id="overview">1. Overview &amp; Problem Statement</h2>
+
+<p>Our fraud pipeline currently parses incoming ACH, FedNow/RTP, and SWIFT payment messages, performs field validation and OFAC screening, then routes <strong>every transaction</strong> to Actimize IFM for fraud scoring. This approach has three compounding problems:</p>
+
+<div class="gate-grid" style="grid-template-columns:1fr 1fr 1fr;">
+  <div class="panel panel-error" style="margin:0">
+    <div class="panel-title">Cost</div>
+    Every IFM call carries licensing cost. High-volume ACH batches drive the majority of call volume, including thousands of clean, in-pattern transactions that have no realistic fraud probability.
+  </div>
+  <div class="panel panel-warning" style="margin:0">
+    <div class="panel-title">Latency</div>
+    FedNow and RTP operate under a sub-second SLA. An IFM call on every instant payment consumes a significant portion of that budget — leaving minimal headroom for downstream processing.
+  </div>
+  <div class="panel panel-info" style="margin:0">
+    <div class="panel-title">Signal quality</div>
+    IFM receives a raw payment payload. Features that could sharpen its score — beneficiary age, originator deviation, rail switch flag — are not being pre-computed and injected, leaving IFM to derive them internally or miss them entirely.
+  </div>
+</div>
+
+<div class="panel panel-success" style="margin-top:20px">
+  <div class="panel-title">Proposed Solution</div>
+  Insert a lightweight <strong>Pre-IFM Intercept Layer</strong> between the existing OFAC screen and the IFM call. This layer runs three gates: deterministic hard block rules (Gate A), signal enrichment (Gate B), and a lightweight ML pre-scorer (Gate C). Based on the pre-score, transactions are routed to one of three paths: skip IFM entirely, call IFM with an enriched payload, or call IFM with an immediate analyst pre-alert.
+</div>
+
+<hr/>
+
+<!-- ══ 2. CURRENT STATE ══ -->
+<h2 id="current-state">2. Current State Pipeline</h2>
+
+<div class="flow-container">
+  <div class="flow-row">
+    <div class="flow-box flow-existing"><div class="flow-box-title">ACH batch</div><div class="flow-box-sub">NACHA file</div></div>
+    <div class="flow-box flow-existing"><div class="flow-box-title">FedNow / RTP</div><div class="flow-box-sub">ISO 20022 pacs.008</div></div>
+    <div class="flow-box flow-existing"><div class="flow-box-title">SWIFT</div><div class="flow-box-sub">MT103 / MX</div></div>
+  </div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-box flow-existing"><div class="flow-box-title">Message parser</div><div class="flow-box-sub">ISO 20022 · NACHA · MT103 → normalized payment object</div></div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-box flow-existing"><div class="flow-box-title">Field validation</div><div class="flow-box-sub">Required fields · format checks · data type validation</div></div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-box flow-existing"><div class="flow-box-title">OFAC screening</div><div class="flow-box-sub">SDN list · consolidated sanctions watchlist</div></div>
+  <div class="flow-arrow">↓ <span style="color:#DE350B;font-size:12px">← gap: no pre-filtering before IFM</span></div>
+  <div class="flow-box flow-block"><div class="flow-box-title">IFM scoring engine (Actimize)</div><div class="flow-box-sub">100% of transactions reach this point today</div></div>
+</div>
+
+<div class="panel panel-warning">
+  <div class="panel-title">Gap identified</div>
+  There is no layer between OFAC and IFM. Clean, in-pattern, known-beneficiary transactions — which likely represent 40–60% of ACH volume — consume IFM calls unnecessarily. FedNow transactions with no fraud indicators still add IFM latency to the instant payment SLA.
+</div>
+
+<hr/>
+
+<!-- ══ 3. ARCHITECTURE ══ -->
+<h2 id="architecture">3. Pre-IFM Intercept Architecture</h2>
+
+<div class="flow-container">
+  <div class="flow-box flow-existing"><div class="flow-box-title">OFAC screening (existing)</div></div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-box flow-new" style="border:2px solid #5243AA">
+    <div class="flow-box-title">PRE-IFM INTERCEPT LAYER (new)</div>
+    <div class="flow-box-sub">Gate A: Hard block rules &nbsp;|&nbsp; Gate B: Signal enrichment &nbsp;|&nbsp; Gate C: ML pre-scorer</div>
+  </div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-row">
+    <div class="flow-box flow-pass"><div class="flow-box-title">Path 1: Skip IFM</div><div class="flow-box-sub">Pre-score &lt; 200 · auto-release</div></div>
+    <div class="flow-box flow-gate"><div class="flow-box-title">Path 2: Standard IFM</div><div class="flow-box-sub">Pre-score 200–600 · enriched payload</div></div>
+    <div class="flow-box flow-block"><div class="flow-box-title">Path 3: IFM + Pre-alert</div><div class="flow-box-sub">Pre-score &gt; 600 · analyst queue</div></div>
+  </div>
+  <div class="flow-arrow">↓ (paths 2 and 3)</div>
+  <div class="flow-box flow-gate"><div class="flow-box-title">IFM scoring engine</div><div class="flow-box-sub">Receives enriched payload · scores on richer feature set</div></div>
+</div>
+
+<h3>Component responsibilities</h3>
+<table>
+  <thead><tr><th>Component</th><th>Technology</th><th>Responsibility</th><th>Latency target</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Hard block rules</strong></td><td>Java / Spring Boot</td><td>ABA checksum, Redis blocklist, velocity burst, mule spike</td><td>&lt; 2ms</td></tr>
+    <tr><td><strong>Signal enrichment</strong></td><td>Java / Spring Boot + PostgreSQL</td><td>Beneficiary age, amount z-score, rail switch, time deviation</td><td>&lt; 5ms</td></tr>
+    <tr><td><strong>ML pre-scorer</strong></td><td>Python / FastAPI + XGBoost</td><td>10-feature pre-score (0–1000) + SHAP explanations</td><td>&lt; 5ms</td></tr>
+    <tr><td><strong>Routing decision</strong></td><td>Java / Spring Boot</td><td>Threshold-based routing to skip / IFM / IFM+pre-alert</td><td>&lt; 1ms</td></tr>
+    <tr><td><strong>Profile store</strong></td><td>PostgreSQL + Redis</td><td>Originator baselines, beneficiary history, velocity counters</td><td>&lt; 3ms</td></tr>
+  </tbody>
+</table>
+
+<div class="panel panel-info">
+  <div class="panel-title">Total pre-IFM budget</div>
+  Gates A + B + C must complete in under <strong>15ms total</strong> to remain within FedNow's sub-second SLA. All three gates are designed to run with local data only — no external API calls in the hot path.
+</div>
+
+<hr/>
+
+<!-- ══ 4. GATE A ══ -->
+<h2 id="gate-a">4. Gate A — Hard Block Rules</h2>
+
+<p>Gate A is <strong>deterministic and binary</strong>. A transaction that fails any Gate A rule is immediately blocked — it never reaches IFM, the ML scorer, or any downstream system. These are zero-ambiguity cases.</p>
+
+<div class="gate-grid">
+  <div class="gate-card gate-A">
+    <h4>ABA routing number checksum</h4>
+    <p>Every US routing number encodes a checksum digit. A routing number that fails the ABA checksum is fabricated — it cannot belong to a real financial institution.</p>
+    <p><span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow</span></p>
+    <pre><code>// 3*d1+7*d2+d3+3*d4+7*d5+d6
+// +3*d7+7*d8+d9 = 0 mod 10
+int[] d = routing.chars()
+  .map(c -> c-'0').toArray();
+int sum = 3*(d[0]+d[3]+d[6])
+        + 7*(d[1]+d[4]+d[7])
+        +   (d[2]+d[5]+d[8]);
+return sum % 10 == 0;</code></pre>
+  </div>
+  <div class="gate-card gate-A">
+    <h4>Confirmed-fraud account blocklist</h4>
+    <p>Every IFM-confirmed fraud case produces a beneficiary routing + account combination. These are written to a Redis Set immediately on confirmation. Gate A does a single <code>SISMEMBER</code> lookup per incoming payment.</p>
+    <p><span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow</span> <span class="rail rail-swift">SWIFT</span></p>
+    <pre><code>// Redis key: "fraud:blocklist"
+// Value: "routing:account"
+Boolean blocked = redisTemplate
+  .opsForSet()
+  .isMember("fraud:blocklist",
+    routing + ":" + account);
+if (Boolean.TRUE.equals(blocked))
+  return Decision.HARD_BLOCK;</code></pre>
+  </div>
+  <div class="gate-card gate-A">
+    <h4>Velocity burst detection</h4>
+    <p>Sliding window counter per originator. More than N transactions in 60 seconds signals a burst attack — particularly relevant for FedNow/RTP where attackers can push rapid-fire payments.</p>
+    <p><span class="rail rail-fednow">FedNow</span> <span class="rail rail-ach">ACH</span></p>
+    <pre><code>// Redis sorted set sliding window
+long now = System.currentTimeMillis();
+String key = "vel:" + originatorId;
+redisTemplate.opsForZSet()
+  .add(key, txnId, now);
+redisTemplate.opsForZSet()
+  .removeRangeByScore(key,
+    0, now - 60_000);
+Long count = redisTemplate
+  .opsForZSet().size(key);
+if (count > BURST_THRESHOLD)
+  return Decision.HARD_BLOCK;</code></pre>
+  </div>
+  <div class="gate-card gate-A">
+    <h4>Mule account receive spike</h4>
+    <p>A beneficiary account receiving funds from more than N distinct originators within a rolling 24-hour window is exhibiting mule account behaviour. Each payment increments a Redis HyperLogLog (distinct originator count).</p>
+    <p><span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow</span> <span class="rail rail-swift">SWIFT</span></p>
+    <pre><code>String key = "mule:" + benefAcct
+           + ":" + todayDate();
+redisTemplate.opsForHyperLogLog()
+  .add(key, originatorId);
+Long distinct = redisTemplate
+  .opsForHyperLogLog().size(key);
+if (distinct > MULE_THRESHOLD)
+  return Decision.HARD_BLOCK;</code></pre>
+  </div>
+  <div class="gate-card gate-A">
+    <h4>Amount ceiling by rail</h4>
+    <p>Rail-specific hard ceilings independent of IFM. FedNow default participant cap is $500,000. A payment exceeding the rail ceiling is either misconfigured or an attempted exploit of limit-checking gaps.</p>
+    <p><span class="rail rail-fednow">FedNow</span> <span class="rail rail-ach">ACH</span> <span class="rail rail-swift">SWIFT</span></p>
+    <table style="margin:8px 0;font-size:12px">
+      <thead><tr><th>Rail</th><th>Default ceiling</th></tr></thead>
+      <tbody>
+        <tr><td>FedNow</td><td>$500,000</td></tr>
+        <tr><td>ACH (debit)</td><td>Configurable net debit cap</td></tr>
+        <tr><td>SWIFT</td><td>No technical ceiling — flag extreme outliers</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="gate-card gate-A">
+    <h4>Duplicate transaction detection</h4>
+    <p>Idempotency check: same originator + beneficiary + amount + value date combination seen within a rolling 5-minute window. Catches replay attacks and accidental double-submissions before they reach IFM.</p>
+    <p><span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow</span> <span class="rail rail-swift">SWIFT</span></p>
+    <pre><code>String dedupKey = sha256(
+  originatorId + benefAcct
+  + amount + valueDate);
+Boolean seen = redisTemplate
+  .opsForValue()
+  .setIfAbsent(
+    "dedup:" + dedupKey,
+    "1",
+    Duration.ofMinutes(5));
+if (!Boolean.TRUE.equals(seen))
+  return Decision.HARD_BLOCK;</code></pre>
+  </div>
+</div>
+
+<div class="panel panel-warning">
+  <div class="panel-title">Critical operational note</div>
+  Gate A hard blocks must write to an audit log before returning. Every blocked transaction needs: timestamp, transaction reference, rule triggered, originator ID, beneficiary account (masked), and amount. This log feeds the confirmed-fraud feedback loop and is required for regulatory audit trail.
+</div>
+
+<hr/>
+
+<!-- ══ 5. GATE B ══ -->
+<h2 id="gate-b">5. Gate B — Signal Enrichment</h2>
+
+<p>Gate B does not block transactions. Its sole purpose is to <strong>compute features locally</strong> and inject them into the IFM request payload as custom fields. IFM receives a richer input and produces a more accurate score. Features are computed from your own payment history — data IFM does not have direct access to.</p>
+
+<table>
+  <thead><tr><th>Feature</th><th>Computation</th><th>Why it matters</th><th>Rails</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>beneficiary_first_seen_hours</strong></td>
+      <td>Query payment history for earliest transaction to this routing+account. Return age in hours.</td>
+      <td>First-time beneficiary is the #1 BEC signal. "2 hours old" vs "847 days" is critical context IFM may lack if beneficiary hasn't appeared in consortium data.</td>
+      <td><span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow</span> <span class="rail rail-swift">SWIFT</span></td>
+    </tr>
+    <tr>
+      <td><strong>amount_zscore</strong></td>
+      <td>Per originator, 90-day rolling mean and std dev of amounts. Z = (amount − mean) / stddev.</td>
+      <td>A z-score of 4.2 means this amount is 4.2σ above normal for this specific originator — far more precise than population-level anomaly detection.</td>
+      <td><span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow</span> <span class="rail rail-swift">SWIFT</span></td>
+    </tr>
+    <tr>
+      <td><strong>is_new_originator_beneficiary_pair</strong></td>
+      <td>Boolean: has this originator ever transacted with this beneficiary account before?</td>
+      <td>New pair + high amount + new rail = very high BEC probability. IFM knows population-level new beneficiary; you know this originator's specific history.</td>
+      <td><span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow</span> <span class="rail rail-swift">SWIFT</span></td>
+    </tr>
+    <tr>
+      <td><strong>rail_switch_flag</strong></td>
+      <td>Boolean: originator's last 90 days used rail X; this transaction uses rail Y.</td>
+      <td>ACH originator suddenly sending FedNow is an anomaly. IFM knows the rail type — it does not know this originator's typical rail behaviour.</td>
+      <td><span class="rail rail-fednow">FedNow</span> <span class="rail rail-swift">SWIFT</span></td>
+    </tr>
+    <tr>
+      <td><strong>time_of_day_deviation</strong></td>
+      <td>Per originator, compute typical active hour distribution. Flag if current hour is outside the 95th percentile window.</td>
+      <td>Payroll company always submits Friday 9–11am. Tuesday 11pm submission is anomalous even if the amount is normal.</td>
+      <td><span class="rail rail-ach">ACH</span> <span class="rail rail-swift">SWIFT</span></td>
+    </tr>
+    <tr>
+      <td><strong>originator_txn_velocity_1hr</strong></td>
+      <td>Count of transactions from this originator in the last 60 minutes (Redis sorted set).</td>
+      <td>Moderate velocity (below hard block threshold) is still a risk signal. Inject the raw count so IFM can factor it into its scoring.</td>
+      <td><span class="rail rail-fednow">FedNow</span> <span class="rail rail-ach">ACH</span></td>
+    </tr>
+    <tr>
+      <td><strong>routing_number_risk_tier</strong></td>
+      <td>Static lookup: newly chartered bank (tier 3), bank with prior fraud association (tier 3), standard bank (tier 1).</td>
+      <td>Not all routing numbers are equal. A payment to an account at a bank chartered 3 months ago carries different risk than a payment to JPMorgan.</td>
+      <td><span class="rail rail-ach">ACH</span> <span class="rail rail-fednow">FedNow</span></td>
+    </tr>
+    <tr>
+      <td><strong>amount_round_number_flag</strong></td>
+      <td>Boolean: amount is exactly divisible by 1000 or 10000 with no cents.</td>
+      <td>Round amounts ($50,000.00, $100,000.00) are statistically overrepresented in confirmed wire fraud. Subtle but consistent signal.</td>
+      <td><span class="rail rail-swift">SWIFT</span> <span class="rail rail-fednow">FedNow</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Enriched IFM request payload (example)</h3>
+<pre><code>{
+  "transactionId": "TXN-20260318-00491",
+  "rail": "FEDNOW",
+  "amount": 87500.00,
+  "originatorAccount": "****4821",
+  "beneficiaryRouting": "021000021",
+  "beneficiaryAccount": "****9934",
+
+  // Standard fields (existing)
+  "valueDate": "2026-03-18",
+  "transactionCode": "CTR",
+
+  // Pre-IFM enrichment fields (new — injected by Gate B)
+  "preIfm": {
+    "beneficiaryFirstSeenHours": 3,
+    "amountZscore": 3.8,
+    "isNewOriginatorBeneficiaryPair": true,
+    "railSwitchFlag": true,
+    "timeOfDayDeviation": true,
+    "originatorTxnVelocity1hr": 4,
+    "routingNumberRiskTier": 1,
+    "amountRoundNumberFlag": false,
+    "preScore": 720,
+    "preScoreTopFeatures": [
+      "beneficiaryFirstSeenHours (contrib: +280)",
+      "isNewOriginatorBeneficiaryPair (contrib: +190)",
+      "railSwitchFlag (contrib: +140)"
+    ]
+  }
+}</code></pre>
+
+<hr/>
+
+<!-- ══ 6. GATE C ══ -->
+<h2 id="gate-c">6. Gate C — ML Pre-Scorer</h2>
+
+<p>Gate C is a lightweight <strong>XGBoost model</strong> served via Python FastAPI. It consumes the 10 features computed in Gate B and returns a pre-score (0–1000) plus SHAP-based feature contributions. The model runs entirely on local data — no external API calls.</p>
+
+<h3>Model features</h3>
+<table>
+  <thead><tr><th>#</th><th>Feature name</th><th>Type</th><th>Source</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>amount_zscore</td><td>Float</td><td>Originator profile (PostgreSQL)</td></tr>
+    <tr><td>2</td><td>beneficiary_first_seen_hours</td><td>Float</td><td>Payment history (PostgreSQL)</td></tr>
+    <tr><td>3</td><td>is_new_originator_beneficiary_pair</td><td>Binary</td><td>Payment history (PostgreSQL)</td></tr>
+    <tr><td>4</td><td>rail_switch_flag</td><td>Binary</td><td>Originator profile (PostgreSQL)</td></tr>
+    <tr><td>5</td><td>time_of_day_deviation</td><td>Binary</td><td>Originator profile (PostgreSQL)</td></tr>
+    <tr><td>6</td><td>originator_txn_velocity_1hr</td><td>Integer</td><td>Redis sorted set</td></tr>
+    <tr><td>7</td><td>beneficiary_receive_count_24hr</td><td>Integer</td><td>Redis HyperLogLog</td></tr>
+    <tr><td>8</td><td>routing_number_risk_tier</td><td>Ordinal (1–3)</td><td>Static lookup table</td></tr>
+    <tr><td>9</td><td>day_of_week_anomaly</td><td>Binary</td><td>Originator profile (PostgreSQL)</td></tr>
+    <tr><td>10</td><td>amount_round_number_flag</td><td>Binary</td><td>Payment field (computed inline)</td></tr>
+  </tbody>
+</table>
+
+<h3>Python FastAPI endpoint</h3>
+<pre><code>from fastapi import FastAPI
+from pydantic import BaseModel
+import xgboost as xgb
+import shap, numpy as np
+
+app = FastAPI()
+model = xgb.Booster()
+model.load_model("models/prescore_v1.ubj")
+explainer = shap.TreeExplainer(model)
+
+class PreScoreRequest(BaseModel):
+    amount_zscore: float
+    beneficiary_first_seen_hours: float
+    is_new_originator_beneficiary_pair: int
+    rail_switch_flag: int
+    time_of_day_deviation: int
+    originator_txn_velocity_1hr: int
+    beneficiary_receive_count_24hr: int
+    routing_number_risk_tier: int
+    day_of_week_anomaly: int
+    amount_round_number_flag: int
+
+@app.post("/prescore")
+async def prescore(req: PreScoreRequest):
+    features = np.array([[
+        req.amount_zscore,
+        req.beneficiary_first_seen_hours,
+        req.is_new_originator_beneficiary_pair,
+        req.rail_switch_flag,
+        req.time_of_day_deviation,
+        req.originator_txn_velocity_1hr,
+        req.beneficiary_receive_count_24hr,
+        req.routing_number_risk_tier,
+        req.day_of_week_anomaly,
+        req.amount_round_number_flag
+    ]])
+    dmatrix = xgb.DMatrix(features)
+    raw_score = float(model.predict(dmatrix)[0])
+    pre_score = int(raw_score * 1000)
+
+    shap_values = explainer.shap_values(dmatrix)
+    feature_names = list(req.model_fields.keys())
+    top_features = sorted(
+        zip(feature_names, shap_values[0]),
+        key=lambda x: abs(x[1]), reverse=True
+    )[:3]
+
+    return {
+        "pre_score": pre_score,
+        "top_features": [
+            {"feature": f, "contribution": round(v * 1000, 1)}
+            for f, v in top_features
+        ]
+    }</code></pre>
+
+<div class="panel panel-info">
+  <div class="panel-title">Model training note</div>
+  For the hackathon, train XGBoost on synthetic payment data generated from your team's knowledge of originator behaviour distributions. For production, retrain on 12 months of labelled payment history with IFM confirmed-fraud outcomes as labels. Use SMOTE or class-weight adjustment to handle the typical 0.1–2% fraud rate class imbalance.
+</div>
+
+<hr/>
+
+<!-- ══ 7. ROUTING ══ -->
+<h2 id="routing">7. Routing Decision Logic</h2>
+
+<table>
+  <thead><tr><th>Pre-score range</th><th>Route</th><th>Action</th><th>Expected volume</th></tr></thead>
+  <tbody>
+    <tr class="route-skip">
+      <td><strong>0 – 199</strong></td>
+      <td><span class="badge badge-green">Skip IFM</span></td>
+      <td>Auto-release. Transaction passes directly to settlement. No IFM call made. Audit log entry written.</td>
+      <td>~40–60% of ACH volume; ~30% of FedNow clean payments</td>
+    </tr>
+    <tr class="route-normal">
+      <td><strong>200 – 599</strong></td>
+      <td><span class="badge badge-amber">Standard IFM</span></td>
+      <td>Send to IFM with full enriched payload including all Gate B features and pre-score. IFM produces final score.</td>
+      <td>~35–50% of volume</td>
+    </tr>
+    <tr class="route-high">
+      <td><strong>600 – 1000</strong></td>
+      <td><span class="badge badge-red">IFM + Pre-alert</span></td>
+      <td>Send to IFM with enriched payload AND immediately push to analyst queue with pre-score + top SHAP features. Do not wait for IFM response before alerting.</td>
+      <td>~5–10% of volume</td>
+    </tr>
+    <tr style="background:#FFEBE6">
+      <td><strong>Gate A block</strong></td>
+      <td><span class="badge badge-red">Hard block</span></td>
+      <td>Transaction rejected before scoring. Audit log + optional client notification. Never reaches IFM.</td>
+      <td>&lt; 1% of volume (high precision)</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="panel panel-warning">
+  <div class="panel-title">Threshold calibration — critical for go-live</div>
+  The 200 and 600 thresholds must be calibrated against your actual transaction history before production deployment. Start conservative: set the skip-IFM threshold at 150 (not 200) for the first 30 days, monitor the IFM scores on transactions that would have been skipped, and adjust upward only once you confirm the false-negative rate is within your fraud team's tolerance. Never set the skip-IFM threshold based solely on synthetic data.
+</div>
+
+<hr/>
+
+<!-- ══ 8. RAIL-SPECIFIC ══ -->
+<h2 id="rail-specific">8. Rail-Specific Considerations</h2>
+
+<h3>FedNow / RTP <span class="rail rail-fednow">Instant payments</span></h3>
+<ul>
+  <li><strong>Sub-second SLA is non-negotiable.</strong> The entire pre-IFM layer (all three gates) must complete in under 15ms. Redis lookups (Gate A) complete in &lt;1ms. PostgreSQL enrichment queries must use indexed lookups only — no table scans.</li>
+  <li>The skip-IFM path (pre-score &lt; 200) is the primary latency win for FedNow. A clean, known-beneficiary instant payment that previously consumed 80–150ms in IFM latency now releases in under 20ms total.</li>
+  <li>Velocity burst detection (Gate A) is especially critical here — FedNow's instant settlement means a burst attack can drain an account before a human reviewer can act.</li>
+  <li>Consider a FedNow-specific skip threshold that is more conservative than ACH (e.g., skip-IFM at pre-score &lt; 150 for FedNow vs. &lt; 200 for ACH) given the irrevocability of instant payments.</li>
+</ul>
+
+<h3>ACH batch <span class="rail rail-ach">High volume</span></h3>
+<ul>
+  <li><strong>Operate at two levels: batch and record.</strong> Apply batch-level anomaly checks first (record count vs. baseline, net debit cap, new routing number percentage). Only if the batch passes, apply record-level scoring to individual transactions.</li>
+  <li>Batch-level checks prevent the worst case: a payroll manipulation attack that inflates 50 records out of 3,000 — the batch passes individual record checks but fails the batch-level amount distribution test.</li>
+  <li>ACH is your highest-volume rail. The skip-IFM path is the biggest cost lever here. Modelling 40% skip rate on ACH at your current volume gives the primary ROI number for the hackathon pitch.</li>
+  <li>Net debit cap enforcement (Gate A) must mirror the per-company caps configured in Vantage entitlements — these should be pulled from the same configuration store to stay in sync.</li>
+</ul>
+
+<h3>SWIFT <span class="rail rail-swift">International</span></h3>
+<ul>
+  <li>SWIFT MT103 field 70 (remittance information) and field 72 (bank-to-bank information) carry free-text that Gate B should extract and flag if it contains urgency language or account-change references — a BEC signal specific to international wire instructions.</li>
+  <li>Correspondent routing chains matter. A payment routing through a high-risk intermediary BIC should increment the routing_number_risk_tier even if the originating bank is tier 1.</li>
+  <li>SWIFT payments are generally lower volume but higher value than ACH. The skip-IFM path is less relevant here — focus on enrichment quality and the pre-alert path for high-score SWIFT transactions.</li>
+  <li>SWIFT gpi tracking IDs should be preserved in the audit log to enable rapid recall initiation if a payment is flagged post-release.</li>
+</ul>
+
+<hr/>
+
+<!-- ══ 9. IMPLEMENTATION ══ -->
+<h2 id="implementation">9. Implementation Guide</h2>
+
+<h3>Project structure (Java / Spring Boot)</h3>
+<pre><code>pre-ifm-interceptor/
+├── src/main/java/com/bank/fraud/preifm/
+│   ├── filter/
+│   │   └── PreIfmInterceptorFilter.java     # Main filter in payment chain
+│   ├── gate/
+│   │   ├── GateAHardBlockService.java       # All Gate A rules
+│   │   ├── GateBEnrichmentService.java      # Feature computation
+│   │   └── GateCPreScorerClient.java        # HTTP client to Python FastAPI
+│   ├── routing/
+│   │   └── RoutingDecisionService.java      # Threshold-based routing
+│   ├── profile/
+│   │   ├── OriginatorProfileRepository.java # PostgreSQL — baselines
+│   │   └── BeneficiaryHistoryRepository.java
+│   ├── redis/
+│   │   ├── BlocklistService.java            # Confirmed fraud blocklist
+│   │   └── VelocityCounterService.java      # Sliding window counters
+│   ├── audit/
+│   │   └── PreIfmAuditLogger.java           # Every decision logged
+│   └── model/
+│       ├── PreIfmDecision.java              # SKIP_IFM / STANDARD / PRE_ALERT / BLOCK
+│       └── EnrichedPaymentContext.java      # Enriched payload wrapper
+├── src/main/resources/
+│   └── application.yml                     # Threshold config (externalised)
+└── pre-ifm-scorer/                         # Python FastAPI service
+    ├── main.py
+    ├── models/
+    │   └── prescore_v1.ubj
+    └── requirements.txt</code></pre>
+
+<h3>Configuration (application.yml)</h3>
+<pre><code>pre-ifm:
+  thresholds:
+    skip-ifm: 200          # Transactions below this skip IFM entirely
+    pre-alert: 600         # Transactions above this get analyst pre-alert
+    fednow-skip-ifm: 150   # More conservative threshold for instant payments
+  velocity:
+    burst-window-seconds: 60
+    burst-threshold: 20
+    mule-receive-threshold: 15
+  routing:
+    risk-tier-3-bics:      # High-risk correspondent BICs (SWIFT)
+      - "XXXXXXXX"
+  scorer:
+    endpoint: "http://localhost:8001/prescore"
+    timeout-ms: 10          # Hard timeout — never let scorer delay FedNow SLA</code></pre>
+
+<h3>Spring Boot filter integration</h3>
+<pre><code>@Component
+@Order(3) // After field validation (1) and OFAC (2)
+public class PreIfmInterceptorFilter implements PaymentProcessingFilter {
+
+    @Override
+    public FilterResult process(PaymentContext ctx) {
+
+        // Gate A — hard block rules
+        Decision gateA = gateAService.evaluate(ctx);
+        if (gateA == Decision.HARD_BLOCK) {
+            auditLogger.logBlock(ctx, gateA.getRuleName());
+            return FilterResult.block(gateA.getReason());
+        }
+
+        // Gate B — signal enrichment (runs in parallel with Gate C prep)
+        EnrichedPaymentContext enriched = gateBService.enrich(ctx);
+
+        // Gate C — ML pre-score
+        PreScoreResult preScore = gateCClient.score(enriched);
+        enriched.setPreScore(preScore);
+
+        // Routing decision
+        return routingService.route(enriched, preScore.getScore());
+    }
+}</code></pre>
+
+<hr/>
+
+<!-- ══ 10. ROI ══ -->
+<h2 id="roi">10. ROI &amp; Business Case</h2>
+
+<div class="roi-grid">
+  <div class="roi-card">
+    <span class="roi-number">~40%</span>
+    <span class="roi-label">IFM call reduction on ACH (clean transactions skipped)</span>
+  </div>
+  <div class="roi-card">
+    <span class="roi-number">&lt;20ms</span>
+    <span class="roi-label">FedNow clean payment release (vs. 80–150ms with IFM call)</span>
+  </div>
+  <div class="roi-card">
+    <span class="roi-number">8</span>
+    <span class="roi-label">New enrichment features injected into every remaining IFM call</span>
+  </div>
+  <div class="roi-card">
+    <span class="roi-card" style="background:#00875A">
+    <span class="roi-number" style="display:block">Pre-alert</span>
+    <span class="roi-label">Analyst sees high-risk transactions before IFM returns — faster decision clock</span>
+    </span>
+  </div>
+</div>
+
+<h3>Cost reduction model</h3>
+<table>
+  <thead><tr><th>Rail</th><th>Daily volume (estimate)</th><th>Skip rate</th><th>IFM calls eliminated / day</th></tr></thead>
+  <tbody>
+    <tr><td>ACH</td><td><em>insert your volume</em></td><td>40%</td><td><em>volume × 0.40</em></td></tr>
+    <tr><td>FedNow / RTP</td><td><em>insert your volume</em></td><td>30%</td><td><em>volume × 0.30</em></td></tr>
+    <tr><td>SWIFT</td><td><em>insert your volume</em></td><td>10%</td><td><em>volume × 0.10</em></td></tr>
+  </tbody>
+</table>
+<p>Multiply eliminated calls by your per-call IFM licensing cost to produce the annual savings figure. This is your headline ROI number for the pitch.</p>
+
+<div class="panel panel-info">
+  <div class="panel-title">Secondary ROI: improved IFM score quality</div>
+  The 8 enrichment features injected into remaining IFM calls improve score precision — fewer false positives means fewer analyst hours spent reviewing incorrectly flagged transactions. If your team tracks analyst hours per flagged case, this is a quantifiable secondary ROI.
+</div>
+
+<hr/>
+
+<!-- ══ 11. DEMO SCRIPT ══ -->
+<h2 id="demo">11. Hackathon Demo Script</h2>
+
+<p>Structure the live demo as <strong>three scenarios, 4 minutes total</strong>. Judges should see a clear before/after on both latency and fraud detection.</p>
+
+<table>
+  <thead><tr><th>Scenario</th><th>Payment</th><th>Pre-score</th><th>Route</th><th>Key talking point</th></tr></thead>
+  <tbody>
+    <tr class="route-skip">
+      <td><strong>1 — Clean ACH</strong></td>
+      <td>Known payroll vendor, normal amount, Friday morning, same rail as always</td>
+      <td>142</td>
+      <td><span class="badge badge-green">Skip IFM</span></td>
+      <td>"This transaction would have consumed an IFM call. It took 8ms to release. No IFM cost incurred."</td>
+    </tr>
+    <tr class="route-normal">
+      <td><strong>2 — Medium FedNow</strong></td>
+      <td>Known beneficiary, amount 2.1σ above mean, slightly unusual hour</td>
+      <td>380</td>
+      <td><span class="badge badge-amber">IFM + enriched</span></td>
+      <td>"IFM receives amount_zscore=2.1 and time_deviation=true pre-computed. IFM has richer input, produces more accurate score."</td>
+    </tr>
+    <tr class="route-high">
+      <td><strong>3 — BEC wire pattern</strong></td>
+      <td>New beneficiary (first seen 2hrs ago), amount 4.8σ above mean, rail switch ACH→FedNow, round number</td>
+      <td>880</td>
+      <td><span class="badge badge-red">IFM + Pre-alert</span></td>
+      <td>"Analyst queue receives pre-alert with SHAP explanation before IFM even responds. Decision clock starts 150ms earlier. This is the BEC pattern that costs commercial clients millions."</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="panel panel-success">
+  <div class="panel-title">Closing line for judges</div>
+  "We currently make X IFM calls per day. This layer eliminates 40% of them, meets FedNow's sub-second SLA for clean payments, and makes every remaining IFM call smarter with 8 pre-computed features — all from our own data, no external dependencies in the hot path."
+</div>
+
+<hr/>
+
+<!-- ══ 12. RISKS ══ -->
+<h2 id="risks">12. Risks &amp; Mitigations</h2>
+
+<table>
+  <thead><tr><th>Risk</th><th>Severity</th><th>Mitigation</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>False negatives — fraud skips IFM</strong></td>
+      <td><span class="badge badge-red">High</span></td>
+      <td>Start with conservative skip threshold (150, not 200). Shadow mode for 30 days — run pre-IFM layer in parallel with full IFM calls, compare outcomes before enabling skip path. Never enable skip path on SWIFT without extended shadow period.</td>
+    </tr>
+    <tr>
+      <td><strong>Pre-scorer latency spike</strong></td>
+      <td><span class="badge badge-amber">Medium</span></td>
+      <td>Hard 10ms timeout on FastAPI scorer call. On timeout, fall through to standard IFM path — never block payment processing. Circuit breaker pattern (Resilience4j) on the scorer client.</td>
+    </tr>
+    <tr>
+      <td><strong>Profile store staleness</strong></td>
+      <td><span class="badge badge-amber">Medium</span></td>
+      <td>Originator baselines update nightly via batch job. Features computed from stale baseline are still better than no features. Alert if baseline age exceeds 48 hours.</td>
+    </tr>
+    <tr>
+      <td><strong>Redis blocklist lag</strong></td>
+      <td><span class="badge badge-amber">Medium</span></td>
+      <td>IFM confirmed-fraud callback must write to Redis within 5 minutes of case closure. Monitor blocklist update latency. Fallback: if Redis is unavailable, route all transactions to standard IFM path.</td>
+    </tr>
+    <tr>
+      <td><strong>Regulatory / audit exposure</strong></td>
+      <td><span class="badge badge-red">High</span></td>
+      <td>Every skip-IFM decision must be logged with full context and retained per your bank's fraud record retention policy. Regulators may ask why a transaction was not IFM-scored — the audit log is your answer.</td>
+    </tr>
+    <tr>
+      <td><strong>Model drift</strong></td>
+      <td><span class="badge badge-amber">Medium</span></td>
+      <td>Pre-scorer model retrained quarterly. Monitor pre-score distribution weekly — a distribution shift signals concept drift before it becomes a fraud coverage gap. Alert if mean pre-score shifts by &gt;50 points week-over-week.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr/>
+
+<!-- ══ 13. DEPENDENCIES ══ -->
+<h2 id="dependencies">13. Dependencies &amp; Prerequisites</h2>
+
+<table>
+  <thead><tr><th>Dependency</th><th>Purpose</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Redis 7+</td><td>Blocklist, velocity counters, dedup cache</td><td>Must be in-region with payment processing. Use Redis Cluster for HA.</td></tr>
+    <tr><td>PostgreSQL 14+</td><td>Originator profiles, beneficiary history, routing tier lookup</td><td>Read replicas for enrichment queries. Primary for writes.</td></tr>
+    <tr><td>Python 3.11+ / FastAPI</td><td>ML pre-scorer service</td><td>Deploy as sidecar or dedicated service. Must be co-located (not cross-region) to meet latency budget.</td></tr>
+    <tr><td>XGBoost 2.x</td><td>Pre-scorer model</td><td>Model file (.ubj) version-controlled. Rollback plan required.</td></tr>
+    <tr><td>SHAP 0.44+</td><td>Feature contribution explanations</td><td>Required for analyst narrative and regulatory explainability.</td></tr>
+    <tr><td>Resilience4j</td><td>Circuit breaker for scorer client</td><td>Prevents scorer latency spike from cascading to payment SLA breach.</td></tr>
+    <tr><td>IFM confirmed-fraud webhook</td><td>Blocklist update trigger</td><td>IFM must be configured to POST confirmed-fraud outcomes to your service. Coordinate with Actimize team.</td></tr>
+    <tr><td>Audit log store</td><td>Regulatory retention</td><td>All skip-IFM and hard-block decisions retained per fraud record policy.</td></tr>
+  </tbody>
+</table>
+
+<div class="panel panel-error">
+  <div class="panel-title">Hard prerequisite before production enablement</div>
+  The IFM confirmed-fraud webhook (last row above) is non-negotiable. Without a reliable feed of confirmed-fraud outcomes back into the Redis blocklist, Gate A's blocklist rule has no data and the most powerful hard-block rule is inoperative. This integration must be completed and tested before the skip-IFM path is enabled in production.
+</div>
+
+<hr/>
+<p style="font-size:11px;color:#97A0AF;text-align:center;margin-top:32px;">
+  Pre-IFM Intercept Layer · Fraud Engineering · Internal Hackathon Proposal · March 2026<br/>
+  This document is confidential and intended for internal use only.
+</p>
+
+</body>
+</html>
