@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Wells Fargo Commercial Fraud — 7-Tier Architecture</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+         font-size: 14px; line-height: 1.7; color: #172B4D; background: #fff;
+         padding: 40px; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 28px; font-weight: 700; color: #0052CC; margin-bottom: 6px; }
+  h2 { font-size: 20px; font-weight: 700; color: #0052CC; margin: 36px 0 10px;
+       padding-bottom: 6px; border-bottom: 2px solid #0052CC; }
+  h3 { font-size: 16px; font-weight: 700; color: #172B4D; margin: 22px 0 8px; }
+  h4 { font-size: 14px; font-weight: 700; color: #172B4D; margin: 14px 0 6px; }
+  p  { margin-bottom: 12px; }
+  ul, ol { margin: 8px 0 12px 24px; } li { margin-bottom: 5px; }
+  code { background: #F4F5F7; padding: 2px 6px; border-radius: 3px;
+         font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; }
+  pre  { background: #F4F5F7; border-radius: 4px; padding: 16px; overflow-x: auto;
+         margin: 12px 0 16px; font-size: 12px; line-height: 1.6;
+         border-left: 3px solid #0052CC; }
+  pre code { background: none; padding: 0; }
+  strong { font-weight: 700; }
+  hr { border: none; border-top: 1px solid #DFE1E6; margin: 32px 0; }
+
+.page-meta { background: #F4F5F7; border-radius: 4px; padding: 14px 18px;
+margin-bottom: 28px; font-size: 12px; color: #5E6C84; }
+.page-meta span { margin-right: 24px; }
+.page-meta strong { color: #172B4D; }
+
+.toc { background: #F4F5F7; border-radius: 4px; padding: 16px 20px;
+margin-bottom: 32px; display: inline-block; min-width: 320px; }
+.toc-title { font-weight: 700; font-size: 13px; color: #5E6C84;
+text-transform: uppercase; letter-spacing: .05em; margin-bottom: 10px; }
+.toc ol { margin-left: 18px; } .toc li { font-size: 13px; margin-bottom: 4px; }
+.toc a { text-decoration: none; color: #0052CC; }
+.toc a:hover { text-decoration: underline; }
+
+.panel { border-radius: 4px; padding: 14px 18px; margin: 16px 0; border-left: 4px solid; }
+.panel-info    { background: #DEEBFF; border-color: #0052CC; }
+.panel-warning { background: #FFFAE6; border-color: #FF991F; }
+.panel-success { background: #E3FCEF; border-color: #00875A; }
+.panel-error   { background: #FFEBE6; border-color: #DE350B; }
+.panel-purple  { background: #EAE6FF; border-color: #5243AA; }
+.panel-title   { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+.panel-info .panel-title    { color: #0052CC; }
+.panel-warning .panel-title { color: #FF8B00; }
+.panel-success .panel-title { color: #00875A; }
+.panel-error .panel-title   { color: #DE350B; }
+.panel-purple .panel-title  { color: #403294; }
+
+table { width: 100%; border-collapse: collapse; margin: 14px 0 20px; font-size: 13px; }
+thead tr { background: #0052CC; color: #fff; }
+thead th { padding: 10px 14px; text-align: left; font-weight: 700; }
+tbody tr:nth-child(even) { background: #F4F5F7; }
+tbody tr:hover { background: #DEEBFF; }
+td, tbody th { padding: 9px 14px; border-bottom: 1px solid #DFE1E6; vertical-align: top; }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 3px;
+font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.badge-red    { background: #FFEBE6; color: #DE350B; }
+.badge-amber  { background: #FFFAE6; color: #974F0C; }
+.badge-green  { background: #E3FCEF; color: #006644; }
+.badge-blue   { background: #DEEBFF; color: #0747A6; }
+.badge-purple { background: #EAE6FF; color: #403294; }
+.badge-gray   { background: #F4F5F7; color: #5E6C84; }
+
+/* Tier cards */
+.tier-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+.tier-card { border-radius: 6px; padding: 16px 18px; border: 1px solid #DFE1E6; background: #fff; }
+.tier-card h4 { margin-top: 0; font-size: 13px; }
+.tier-card p  { font-size: 12px; color: #5E6C84; margin-bottom: 6px; }
+
+/* Signal rows */
+.signal-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin: 14px 0; }
+.signal-card { border-left: 4px solid; border-radius: 0 6px 6px 0;
+padding: 12px 14px; background: #F4F5F7; }
+.signal-card h4 { margin-top: 0; font-size: 12px; font-weight: 700; }
+.signal-card p  { font-size: 11px; color: #5E6C84; margin: 0; }
+
+/* Flow */
+.flow { display: flex; flex-direction: column; align-items: center; gap: 0; margin: 20px 0; }
+.flow-box { width: 100%; max-width: 680px; border-radius: 6px; padding: 11px 18px;
+text-align: center; font-size: 13px; border: 1px solid; }
+.fb-teal   { background: #E3FCEF; border-color: #00875A; }
+.fb-purple { background: #EAE6FF; border-color: #5243AA; }
+.fb-amber  { background: #FFFAE6; border-color: #FF8B00; }
+.fb-red    { background: #FFEBE6; border-color: #DE350B; }
+.fb-blue   { background: #DEEBFF; border-color: #0052CC; }
+.fb-gray   { background: #F4F5F7; border-color: #97A0AF; }
+.fb-green  { background: #E3FCEF; border-color: #00875A; }
+.fb-coral  { background: #FFEBE6; border-color: #DE350B; }
+.flow-arrow { font-size: 20px; color: #5E6C84; line-height: 1.2; margin: 1px 0; }
+.flow-row   { display: flex; gap: 10px; width: 100%; max-width: 680px; }
+.flow-row .flow-box { flex: 1; }
+.fb-title { font-weight: 700; font-size: 12px; margin-bottom: 2px; }
+.fb-sub   { font-size: 11px; color: #5E6C84; }
+
+/* Score table */
+.score-low    { background: #E3FCEF !important; }
+.score-medium { background: #FFFAE6 !important; }
+.score-high   { background: #FFEBE6 !important; }
+.score-block  { background: #FFEBE6 !important; }
+
+/* Rail tags */
+.rail { display:inline-block;padding:1px 7px;border-radius:10px;
+font-size:11px;font-weight:600;margin:1px; }
+.rail-ach    { background:#DEEBFF;color:#0747A6; }
+.rail-fn     { background:#E3FCEF;color:#006644; }
+.rail-swift  { background:#EAE6FF;color:#403294; }
+.rail-wire   { background:#FFFAE6;color:#974F0C; }
+.rail-check  { background:#F4F5F7;color:#5E6C84; }
+
+/* Decision outcome grid */
+.decision-grid { display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0; }
+.decision-card { border-radius:6px;padding:12px;text-align:center;border:1px solid; }
+.dc-green  { background:#E3FCEF;border-color:#00875A; }
+.dc-amber  { background:#FFFAE6;border-color:#FF8B00; }
+.dc-red    { background:#FFEBE6;border-color:#DE350B; }
+.decision-card .dc-score { font-size:13px;font-weight:700;margin-bottom:4px; }
+.decision-card .dc-action { font-size:11px;font-weight:700;margin-bottom:4px; }
+.decision-card .dc-detail { font-size:10px;color:#5E6C84;line-height:1.4; }
+</style>
+
+</head>
+<body>
+
+<h1>Wells Fargo Commercial Fraud Detection</h1>
+<p style="font-size:16px;color:#5E6C84;margin-bottom:16px;">7-Tier Architecture — IFM Deployment for Commercial Banking</p>
+
+<div class="page-meta">
+  <span><strong>Status:</strong> <span class="badge badge-blue">Reference</span></span>
+  <span><strong>Scope:</strong> WF Commercial Banking · Vantage / CEO Portal</span>
+  <span><strong>Platform:</strong> NICE Actimize IFM · FraudDESK · ActOne</span>
+  <span><strong>Rails:</strong> <span class="rail rail-wire">Wire</span> <span class="rail rail-ach">ACH</span> <span class="rail rail-fn">FedNow</span> <span class="rail rail-check">Check</span> <span class="rail rail-swift">SWIFT</span></span>
+  <span><strong>Last updated:</strong> March 2026</span>
+</div>
+
+<div class="toc">
+  <div class="toc-title">Table of Contents</div>
+  <ol>
+    <li><a href="#overview">Overview — Why Commercial Is Different</a></li>
+    <li><a href="#architecture">Full 7-Tier Architecture</a></li>
+    <li><a href="#tier1">Tier 1 — Origination Channels</a></li>
+    <li><a href="#tier2">Tier 2 — Vantage Entitlement Controls</a></li>
+    <li><a href="#tier3">Tier 3 — IFM Real-Time Scoring Engine</a></li>
+    <li><a href="#tier4">Tier 4 — Decision Engine</a></li>
+    <li><a href="#tier5">Tier 5 — Fraud Manager (Client-Facing Tools)</a></li>
+    <li><a href="#tier6">Tier 6 — Commercial Entity Profile</a></li>
+    <li><a href="#tier7">Tier 7 — External Intel &amp; Law Enforcement</a></li>
+    <li><a href="#bec">BEC Attack Pattern — End-to-End</a></li>
+    <li><a href="#vantage">Vantage &amp; CEO Portal — Beyond Payment Initiation</a></li>
+  </ol>
+</div>
+
+<!-- ══ 1. OVERVIEW ══ -->
+
+<h2 id="overview">1. Overview — Why Commercial Is Different</h2>
+
+<p>Commercial banking fraud is fundamentally different from retail fraud in three dimensions that drive every architectural decision in this stack:</p>
+
+<div class="tier-grid" style="grid-template-columns:1fr 1fr 1fr;">
+  <div class="panel panel-error" style="margin:0">
+    <div class="panel-title">Stakes are orders of magnitude higher</div>
+    Retail fraud: $500–$5,000. Commercial wire fraud: $50,000–$50,000,000. A single successful BEC attack on a commercial client can exceed an entire year of retail fraud losses. This changes every threshold, every decision tier, and every escalation path.
+  </div>
+  <div class="panel panel-warning" style="margin:0">
+    <div class="panel-title">The entity is a company, not a person</div>
+    IFM must maintain a profile for the company — authorized signers, payment limits, known beneficiaries, batch patterns, seasonal baselines — not just an individual's behaviour. A $2M wire is normal for a corporate treasury client and catastrophic for a retail customer.
+  </div>
+  <div class="panel panel-info" style="margin:0">
+    <div class="panel-title">Relationship cost prevents hard declines</div>
+    A wrongly declined commercial payroll batch can breach a client's contractual obligations. WF will almost never hard-decline a commercial transaction without a human touchpoint. The model is hold + verify, not decline.
+  </div>
+</div>
+
+<div class="panel panel-purple" style="margin-top:18px">
+  <div class="panel-title">Primary threat: Business Email Compromise (BEC)</div>
+  BEC — an attacker impersonating a CFO, vendor, or lawyer via email to trick an employee into wiring funds to a fraudulent account — is the #1 commercial fraud vector. FBI IC3 reported <strong>$2.9 billion</strong> in BEC losses in 2023. No malware, no hacking — pure social engineering targeting the payment initiation workflow.
+</div>
+
+<hr/>
+
+<!-- ══ 2. FULL ARCHITECTURE ══ -->
+
+<h2 id="architecture">2. Full 7-Tier Architecture</h2>
+
+<div class="flow">
+  <div class="flow-row">
+    <div class="flow-box fb-teal"><div class="fb-title">Vantage portal</div><div class="fb-sub">Wire · ACH · RTP</div></div>
+    <div class="flow-box fb-teal"><div class="fb-title">CEO Mobile</div><div class="fb-sub">RSA · biometric</div></div>
+    <div class="flow-box fb-teal"><div class="fb-title">ERP / SFTP batch</div><div class="fb-sub">SAP · Oracle</div></div>
+    <div class="flow-box fb-teal"><div class="fb-title">API / RM-assisted</div><div class="fb-sub">ISO 20022 · banker</div></div>
+  </div>
+  <div class="flow-arrow">↓ Tier 1 — Origination channels</div>
+
+  <div class="flow-box fb-gray"><div class="fb-title">Tier 2 — Vantage entitlement controls</div><div class="fb-sub">RSA token · account ownership · three-tier dollar limits · Dual Custody · beneficiary whitelist · time window</div></div>
+  <div class="flow-arrow">↓ (hard blocks exit here — never reach IFM)</div>
+
+  <div class="flow-box fb-purple"><div class="fb-title">Tier 3 — IFM real-time scoring engine</div><div class="fb-sub">Wire/BEC · ACH batch anomaly · ATO/session · Check/Positive Pay · cross-channel correlation</div></div>
+  <div class="flow-arrow">↓</div>
+
+  <div class="flow-box fb-amber"><div class="fb-title">Tier 4 — Decision engine</div><div class="fb-sub">Auto-approve · Fraud Manager queue · WF ops callback · Hard hold · SWIFT recall</div></div>
+  <div class="flow-arrow">↓ (flagged cases)</div>
+
+  <div class="flow-row">
+    <div class="flow-box fb-coral"><div class="fb-title">Tier 5 — Fraud Manager</div><div class="fb-sub">ACH Fraud Filter · Positive Pay · Payee Validation · Perfect Receivables</div></div>
+    <div class="flow-box fb-coral"><div class="fb-title">Tier 5 — FraudDESK / ActOne</div><div class="fb-sub">Analyst case queue · LLM narrative · SAR draft</div></div>
+  </div>
+  <div class="flow-arrow">↓ Analyst feedback loop ↑</div>
+
+  <div class="flow-box fb-gray"><div class="fb-title">Tier 6 — Commercial entity profile</div><div class="fb-sub">Authorized signers · known beneficiaries · ACH batch baseline · device history · seasonal patterns · confirmed fraud history</div></div>
+  <div class="flow-arrow">↓</div>
+
+  <div class="flow-box fb-gray"><div class="fb-title">Tier 7 — External intel + law enforcement</div><div class="fb-sub">FS-ISAC consortium · SWIFT sanctions / gpi · BEC domain intel · FBI IC3 · FinCEN SAR</div></div>
+</div>
+
+<hr/>
+
+<!-- ══ TIER 1 ══ -->
+
+<h2 id="tier1">3. Tier 1 — Origination Channels</h2>
+
+<p>WF commercial clients initiate payments through four distinct channels. Each carries a fundamentally different fraud signal profile. The key insight is <strong>signal richness asymmetry</strong> — Vantage and CEO Mobile provide rich session behavioural signals; ERP/SFTP and API channels provide none.</p>
+
+<table>
+  <thead><tr><th>Channel</th><th>Primary use</th><th>Auth mechanism</th><th>Session signals</th><th>Primary fraud type</th><th>Risk tier</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Vantage portal</strong></td>
+      <td>Wire, ACH, RTP initiation by treasury team</td>
+      <td>RSA soft/hard token + password</td>
+      <td>IP geolocation, browser fingerprint, typing cadence, navigation pattern</td>
+      <td>ATO-enabled BEC wire</td>
+      <td><span class="badge badge-amber">Medium</span></td>
+    </tr>
+    <tr>
+      <td><strong>CEO Mobile / Vantage app</strong></td>
+      <td>Dual Custody approval, exception management on the go</td>
+      <td>Face ID / Touch ID + RSA SecurID mobile</td>
+      <td>Device binding, biometric, push notification response time</td>
+      <td>Dual Custody bypass</td>
+      <td><span class="badge badge-amber">Medium</span></td>
+    </tr>
+    <tr>
+      <td><strong>ERP / SFTP host-to-host</strong></td>
+      <td>Automated payroll and vendor ACH batch files from SAP/Oracle</td>
+      <td>SFTP key authentication</td>
+      <td><strong>None</strong> — no human session</td>
+      <td>Insider batch manipulation, ghost payee insertion</td>
+      <td><span class="badge badge-red">High</span></td>
+    </tr>
+    <tr>
+      <td><strong>API / RM-assisted</strong></td>
+      <td>Direct API payment initiation; banker-initiated wires on behalf of client</td>
+      <td>OAuth2 / API key</td>
+      <td><strong>None</strong> — payload only</td>
+      <td>Compromised API credentials; social engineering of RM</td>
+      <td><span class="badge badge-red">High</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Vantage portal — full capability set</h3>
+<p>Vantage is not merely a payment initiation portal. It is WF's full treasury operating system for commercial clients. An ATO attacker who compromises Vantage credentials gains access to far more than payment initiation:</p>
+
+<div class="signal-grid">
+  <div class="signal-card" style="border-color:#0052CC">
+    <h4>Liquidity &amp; account management</h4>
+    <p>Real-time balance across all accounts, ZBA sweep structures, intraday liquidity position tracking — attackers use this to identify exactly how much to take.</p>
+  </div>
+  <div class="signal-card" style="border-color:#0052CC">
+    <h4>Payment initiation</h4>
+    <p>Wire (Fedwire, SWIFT), ACH batch, RTP/FedNow, check issuance, stop payments, internal book transfers.</p>
+  </div>
+  <div class="signal-card" style="border-color:#0052CC">
+    <h4>Fraud Manager controls</h4>
+    <p>ACH Fraud Filter settings, Positive Pay exception queue — an attacker can <em>disable</em> the client's own fraud controls from within Vantage.</p>
+  </div>
+  <div class="signal-card" style="border-color:#5243AA">
+    <h4>Receivables management</h4>
+    <p>Lockbox reporting, ACH receivables reconciliation, remittance matching, Perfect Receivables proxy account management.</p>
+  </div>
+  <div class="signal-card" style="border-color:#5243AA">
+    <h4>Reporting &amp; statements</h4>
+    <p>Prior-day and intraday statements (BAI2), SWIFT MT940/MT942, full transaction history — provides attacker with behavioural baseline to mimic.</p>
+  </div>
+  <div class="signal-card" style="border-color:#5243AA">
+    <h4>Trade finance</h4>
+    <p>Letters of credit, documentary collections, trade loan management — available to larger corporate clients.</p>
+  </div>
+</div>
+
+<div class="panel panel-error">
+  <div class="panel-title">Why ATO on Vantage is catastrophic</div>
+  IFM's ATO module is not just watching for "did they initiate a wire." It watches for abnormal navigation patterns across all Vantage modules. An attacker doing reconnaissance — checking balances, reviewing beneficiary history, reading prior statements — before initiating a payment leaves behavioural footprints in the session that IFM's ATO module is trained to catch.
+</div>
+
+<hr/>
+
+<!-- ══ TIER 2 ══ -->
+
+<h2 id="tier2">4. Tier 2 — Vantage Entitlement Controls</h2>
+
+<p>Tier 2 is <strong>deterministic and binary</strong>. Every gate either passes or hard-blocks. No ML involved. IFM never sees a transaction that fails Tier 2. The IFM scoring population is pre-filtered to transactions with valid tokens, correct entitlements, and amounts within configured limits — which is precisely the sophisticated BEC profile IFM needs to catch.</p>
+
+<table>
+  <thead><tr><th>Gate</th><th>Control</th><th>Mechanism</th><th>Failure action</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Gate 1</strong></td>
+      <td>RSA token validation</td>
+      <td>Valid OTP required for every money-movement action. Token seed bound to enrolled device. Unusual token usage (new device, rapid sequential generation) feeds ATO module.</td>
+      <td>Hard block</td>
+    </tr>
+    <tr>
+      <td><strong>Gate 2</strong></td>
+      <td>Account ownership check</td>
+      <td>User must be explicitly entitled to debit the source account. Permission matrix lookup. Prevents credential-stuffed access from reaching funds in accounts the attacker wasn't targeting.</td>
+      <td>Hard block</td>
+    </tr>
+    <tr>
+      <td><strong>Gate 3</strong></td>
+      <td>Three-tier dollar limits (all three must pass)</td>
+      <td><strong>Company limit</strong> (max daily wire total) + <strong>Account limit</strong> (per-account daily cap) + <strong>User limit</strong> (per-user ceiling). A compromised user credential can only cause damage up to that user's pre-configured ceiling.</td>
+      <td>Hard block</td>
+    </tr>
+    <tr>
+      <td><strong>Gate 4</strong></td>
+      <td>Dual Custody (above threshold)</td>
+      <td>Initiator and approver must be different users. IFM monitors: same IP/device approving and initiating, approvals within milliseconds of initiation (scripted bypass), approver first-ever login on unusual device just to approve one transaction.</td>
+      <td>Flag + hold (IFM ATO module alerted)</td>
+    </tr>
+    <tr>
+      <td><strong>Gate 5</strong></td>
+      <td>Beneficiary whitelist + time-of-day window</td>
+      <td>New beneficiary → mandatory Dual Custody + elevated IFM weight on new-beneficiary feature. After-hours payments → held for business-day review. Client-configurable payment windows (e.g. wires only 8am–5pm ET weekdays).</td>
+      <td>Escalate (elevated IFM scoring)</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="panel panel-info">
+  <div class="panel-title">Gate 4 — Dual Custody bypass detection detail</div>
+  The subtle bypass pattern Gate 4 catches: an attacker who has compromised both User A and User B credentials, or one insider controlling both. Same device fingerprint or IP on both the initiating and approving session is the primary indicator. This signal is fed directly into IFM's ATO scoring module as a session anomaly feature — it does not hard-block, but it significantly elevates the composite IFM score.
+</div>
+
+<hr/>
+
+<!-- ══ TIER 3 ══ -->
+
+<h2 id="tier3">5. Tier 3 — IFM Real-Time Scoring Engine</h2>
+
+<p>Four parallel scoring modules run simultaneously. Each produces a sub-score. IFM combines them into a composite risk score (0–1000). Sub-second latency target. The cross-channel correlation capability — combining signals across all four modules in a single scoring pass — is IFM's primary differentiator over siloed channel detectors.</p>
+
+<h3>Wire / BEC scoring module</h3>
+<p><strong>Rails:</strong> <span class="rail rail-wire">Wire</span> <span class="rail rail-swift">SWIFT</span></p>
+<table>
+  <thead><tr><th>Signal</th><th>Weight</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>First-time beneficiary routing + account combination</td><td><span class="badge badge-red">High</span></td><td>Single highest-weight BEC signal. No prior payment history to this account from this originator.</td></tr>
+    <tr><td>Beneficiary routing number maps to high-risk corridor</td><td><span class="badge badge-red">High</span></td><td>Certain international intermediary banks are statistically overrepresented in BEC mule chains. FS-ISAC feeds inform this.</td></tr>
+    <tr><td>Wire amount 3σ+ above entity's historical mean</td><td><span class="badge badge-amber">Medium</span></td><td>Evaluated against company-level baseline, not population.</td></tr>
+    <tr><td>Instruction arrived within 24hrs of account change request</td><td><span class="badge badge-red">High</span></td><td>Vendor account update followed immediately by wire = classic BEC pattern.</td></tr>
+    <tr><td>Beneficiary name contains lookalike Unicode characters</td><td><span class="badge badge-amber">Medium</span></td><td>AI-generated counterfeit instructions increasingly use Unicode homoglyphs.</td></tr>
+    <tr><td>Beneficiary account on FS-ISAC shared mule blocklist</td><td><span class="badge badge-red">High</span></td><td>Cross-bank consortium signal. First-occurrence at WF may already be confirmed fraud elsewhere.</td></tr>
+  </tbody>
+</table>
+
+<h3>ACH batch anomaly module</h3>
+<p><strong>Rails:</strong> <span class="rail rail-ach">ACH</span></p>
+<table>
+  <thead><tr><th>Signal</th><th>Weight</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Batch record count outside ±2σ of 90-day baseline</td><td><span class="badge badge-amber">Medium</span></td><td>Ghost payee insertion inflates record count. Ghost payee removal deflates it (pre-attack reconnaissance).</td></tr>
+    <tr><td>Net debit amount exceeds company's configured cap</td><td><span class="badge badge-red">High</span></td><td>Hard ceiling enforced at Tier 2 Gate 3; IFM still scores proximity to cap as a risk signal.</td></tr>
+    <tr><td>New routing/account numbers exceed 5% of batch records</td><td><span class="badge badge-red">High</span></td><td>Normal payroll batches have near-zero new routing numbers. 5%+ new indicates mass payee manipulation.</td></tr>
+    <tr><td>Amount distribution shift — mean record amount significantly above baseline</td><td><span class="badge badge-red">High</span></td><td>Classic ghost payee inflation: 50 inflated records out of 3,000 shifts the distribution detectably.</td></tr>
+    <tr><td>SEC code mismatch vs. typical usage</td><td><span class="badge badge-amber">Medium</span></td><td>Company always sends PPD (prearranged payment) but submits CCD (corporate credit/debit) batch.</td></tr>
+  </tbody>
+</table>
+
+<h3>ATO / session risk module</h3>
+<p><strong>Rails:</strong> <span class="rail rail-wire">Wire</span> <span class="rail rail-ach">ACH</span> <span class="rail rail-fn">FedNow</span></p>
+<table>
+  <thead><tr><th>Signal</th><th>Weight</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>New device fingerprint (not seen in last 90 days)</td><td><span class="badge badge-red">High</span></td><td>Per-user device registry maintained in entity profile. Single-use device approving a large wire is the strongest ATO signal.</td></tr>
+    <tr><td>IP geolocation inconsistent with user's typical pattern</td><td><span class="badge badge-amber">Medium</span></td><td>Country-level anomaly weighted higher than city-level.</td></tr>
+    <tr><td>Impossible travel (login from two geographies within impossible timeframe)</td><td><span class="badge badge-red">High</span></td><td>User logged in from New York 20 min ago, now from Eastern Europe.</td></tr>
+    <tr><td>Session navigation pattern anomaly — bot-like speed through payment screens</td><td><span class="badge badge-amber">Medium</span></td><td>Automated ATO tools navigate Vantage faster than human typing speed allows.</td></tr>
+    <tr><td>Multiple failed auth attempts before successful login</td><td><span class="badge badge-amber">Medium</span></td><td>Credential stuffing precursor pattern.</td></tr>
+    <tr><td>Dual Custody approver on unusual device (Gate 4 signal)</td><td><span class="badge badge-amber">Medium</span></td><td>Fed from Tier 2 Gate 4 bypass detection.</td></tr>
+  </tbody>
+</table>
+
+<h3>Check / Positive Pay module</h3>
+<p><strong>Rails:</strong> <span class="rail rail-check">Check</span></p>
+<table>
+  <thead><tr><th>Signal</th><th>Action</th></tr></thead>
+  <tbody>
+    <tr><td>Serial number not in issued-check file</td><td>Counterfeit check — return</td></tr>
+    <tr><td>Dollar amount doesn't match issued amount</td><td>Check washing / amount alteration — return</td></tr>
+    <tr><td>Payee name mismatch (Payee Validation)</td><td>Payee name forgery — return</td></tr>
+    <tr><td>Duplicate serial number (re-presentment)</td><td>Duplicate presentment — return</td></tr>
+    <tr><td>Check presented at unusual geographic location</td><td>Scored as anomaly — human review</td></tr>
+  </tbody>
+</table>
+
+<h3>Cross-channel correlation — the IFM differentiator</h3>
+<div class="panel panel-purple">
+  <div class="panel-title">Why siloed detectors miss the attack</div>
+  <p>Classic BEC pattern: ATO session anomaly (sub-score: 620) + new beneficiary (sub-score: 580) + wire amount spike (sub-score: 540) → <strong>composite score: 940 → auto-hold.</strong></p>
+  <p>None of the three signals individually would have triggered a hold. An ATO event that results in a same-day high-value wire to a new foreign beneficiary is a near-certain BEC outcome — but only visible when the signals are correlated across modules in a single scoring pass. This is why WF runs IFM as a unified platform rather than per-channel detectors.</p>
+</div>
+
+<hr/>
+
+<!-- ══ TIER 4 ══ -->
+
+<h2 id="tier4">6. Tier 4 — Decision Engine</h2>
+
+<p>The composite IFM score maps to one of five action tiers. WF commercial clients are almost never hard-declined — relationship cost is too high. The model is <strong>hold + verify</strong>, not decline.</p>
+
+<div class="decision-grid">
+  <div class="decision-card dc-green">
+    <div class="dc-score">0 – 300</div>
+    <div class="dc-action">Auto-release</div>
+    <div class="dc-detail">Known beneficiary · in-pattern amount · clean session. Transaction passes to Fedwire / NACHA immediately. &lt; 500ms.</div>
+  </div>
+  <div class="decision-card dc-amber">
+    <div class="dc-score">300 – 550</div>
+    <div class="dc-action">Fraud Manager queue</div>
+    <div class="dc-detail">Client treasury team sees item in Vantage Tasks hub. 30–60 min pay/return window during business hours. If no action, falls to WF ops.</div>
+  </div>
+  <div class="decision-card dc-amber">
+    <div class="dc-score">550 – 750</div>
+    <div class="dc-action">WF ops callback</div>
+    <div class="dc-detail">WF fraud ops calls pre-registered treasurer number (never the number on the wire instruction). Verbal confirm or deny required.</div>
+  </div>
+  <div class="decision-card dc-red">
+    <div class="dc-score">750 – 900</div>
+    <div class="dc-action">Hard hold</div>
+    <div class="dc-detail">Transaction held. RM notified. Cannot release until WF fraud ops manually clears after verification. Up to 24hr hold.</div>
+  </div>
+  <div class="decision-card dc-red">
+    <div class="dc-score">900 – 1000</div>
+    <div class="dc-action">Block + SWIFT recall</div>
+    <div class="dc-detail">If already released: gpi recall initiated. Law enforcement notified. reportphish@wellsfargo.com BEC domain loop activated.</div>
+  </div>
+</div>
+
+<div class="panel panel-info">
+  <div class="panel-title">Out-of-band verification — critical detail</div>
+  When WF fraud ops calls to verify a flagged wire, they call the <strong>company's pre-registered callback number</strong> — not any phone number appearing on the wire instruction or email. A BEC attacker will routinely supply a spoofed callback number in the fraudulent wire instruction. Using only the pre-registered number is what makes the out-of-band verification meaningful.
+</div>
+
+<h3>SWIFT gpi recall process (post-release fraud)</h3>
+<ol>
+  <li>Fraud confirmed post-release — IFM composite score updated or analyst confirms</li>
+  <li>WF initiates gpi recall via SWIFT — notifies every bank in the payment chain simultaneously</li>
+  <li>Correspondent banks freeze or return funds if still in transit</li>
+  <li>FBI Financial Fraud Kill Chain engaged if receiving bank is uncooperative</li>
+  <li>SAR filed with FinCEN within regulatory window</li>
+  <li>Beneficiary routing + account written to Redis blocklist (feeds Pre-IFM layer Gate A)</li>
+</ol>
+
+<hr/>
+
+<!-- ══ TIER 5 ══ -->
+
+<h2 id="tier5">7. Tier 5 — Fraud Manager (Client-Facing Tools)</h2>
+
+<p>WF embeds a client-facing fraud toolset inside Vantage called <strong>Fraud Manager</strong>. The commercial treasurer is an active participant in the detection workflow — not just a victim. All items surface in the unified <strong>Vantage Tasks hub</strong>.</p>
+
+<div class="tier-grid">
+  <div class="tier-card" style="border-top:4px solid #0052CC">
+    <h4>ACH Fraud Filter</h4>
+    <p>Two modes: <strong>Stop</strong> (block all ACH debits except pre-authorized) or <strong>Review</strong> (present flagged debits for pay/return decision in Vantage Tasks hub).</p>
+    <ul>
+      <li>Return deadline: <strong>8:00am PT</strong> on the banking day following receipt — late returns cause the debit to process regardless</li>
+      <li>Items can be pre-authorized by company ID or account number (known counterparties)</li>
+      <li>Every pay/return decision is a labelled training signal feeding back into the entity profile and IFM model retraining pipeline</li>
+    </ul>
+  </div>
+  <div class="tier-card" style="border-top:4px solid #0052CC">
+    <h4>Positive Pay + Payee Validation</h4>
+    <p>Client uploads check issue files (serial, amount, payee name, date) to Vantage. Presented checks matched automatically. Exceptions surface as pay/return decisions.</p>
+    <ul>
+      <li><strong>Payee Validation</strong> adds name-match layer — catches check washing and AI-generated counterfeit stock where serial and amount match but payee name was altered</li>
+      <li>Return deadline: <strong>3pm local</strong> on day of presentment</li>
+      <li><strong>Add Check Issues</strong> allows adding individual checks without bulk file upload — for urgent same-day checks</li>
+    </ul>
+  </div>
+  <div class="tier-card" style="border-top:4px solid #5243AA">
+    <h4>Perfect Receivables®</h4>
+    <p>Provides a <strong>proxy account number</strong> for invoices and remittance. The company's real account number is never exposed to vendors or on documents.</p>
+    <ul>
+      <li>Neutralizes the vendor impersonation BEC vector at source — if the real account number never appears on an invoice, it cannot be harvested by an attacker who intercepts vendor communications</li>
+      <li>Incoming payments via the proxy are automatically reconciled to the real account</li>
+    </ul>
+  </div>
+  <div class="tier-card" style="border-top:4px solid #5243AA">
+    <h4>FraudDESK / ActOne (WF internal)</h4>
+    <p>Analyst-facing case management system. Flagged IFM cases become cases in FraudDESK with:</p>
+    <ul>
+      <li>Prioritized case queue by composite IFM score</li>
+      <li>Full customer history and entity profile view</li>
+      <li>SHAP-like score explanation (why was this flagged?)</li>
+      <li>FraudDESK CoPilot (GenAI layer) — LLM-generated plain-English case narrative + draft SAR paragraph</li>
+      <li>Analyst decision (confirm fraud / false positive) feeds back into IFM retraining</li>
+    </ul>
+  </div>
+</div>
+
+<hr/>
+
+<!-- ══ TIER 6 ══ -->
+
+<h2 id="tier6">8. Tier 6 — Commercial Entity Profile</h2>
+
+<p>The persistent knowledge base IFM queries during scoring. Built over months of transaction history per company. The richer the profile, the more precise the anomaly detection. Maintained at company level, not individual user level.</p>
+
+<div class="signal-grid">
+  <div class="signal-card" style="border-color:#5243AA">
+    <h4>Authorized signer matrix</h4>
+    <p>Maps every user to entitlements: accounts, dollar limits, initiator/approver role, Dual Custody pairing. IFM validates in real-time independent of entitlement layer — catches cases where entitlement controls were manipulated by an insider.</p>
+  </div>
+  <div class="signal-card" style="border-color:#00875A">
+    <h4>Known beneficiary registry</h4>
+    <p>Every beneficiary ever paid, weighted by recency and frequency. First payment to a new beneficiary account = highest-weight BEC signal. Account number changes to existing beneficiaries flagged as separate high-risk events.</p>
+  </div>
+  <div class="signal-card" style="border-color:#FF8B00">
+    <h4>ACH batch behavioural baseline</h4>
+    <p>90-day rolling statistics per company per SEC code: avg record count, net debit amount, stddev of record amounts, % new routing numbers per batch, typical submission day/time.</p>
+  </div>
+  <div class="signal-card" style="border-color:#DE350B">
+    <h4>Device and session history</h4>
+    <p>Per-user device registry: browser fingerprint, OS, screen resolution, timezone, enrolled RSA device. Rolling 90-day log. Device seen once, used to approve a large wire, never seen again = strong ATO indicator.</p>
+  </div>
+  <div class="signal-card" style="border-color:#0052CC">
+    <h4>Seasonal and business-cycle patterns</h4>
+    <p>IFM learns company-level seasonality. A retailer's vendor payments spike in October. Without this, legitimate Q4 volume surges generate constant false positives. Amount anomalies evaluated relative to seasonal baseline, not trailing 90-day average.</p>
+  </div>
+  <div class="signal-card" style="border-color:#5E6C84">
+    <h4>Confirmed fraud history</h4>
+    <p>Prior confirmed fraud events recalibrate scoring weights. A company that experienced BEC 6 months ago has elevated sensitivity on new beneficiaries and lower threshold for out-of-band verification — "elevated vigilance" mode, typically for 12 months post-incident.</p>
+  </div>
+</div>
+
+<hr/>
+
+<!-- ══ TIER 7 ══ -->
+
+<h2 id="tier7">9. Tier 7 — External Intel &amp; Law Enforcement</h2>
+
+<p>Real-time feeds that enrich IFM scoring beyond WF's own transaction history. Particularly powerful for first-occurrence fraud where no internal history exists.</p>
+
+<table>
+  <thead><tr><th>Source</th><th>What it provides</th><th>How it works</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>FS-ISAC consortium</strong></td>
+      <td>Cross-bank mule account blocklist</td>
+      <td>WF is a founding member. Beneficiary accounts flagged as mule accounts by any FS-ISAC member bank are shared within hours. A fraudulent account first seen at JPMorgan on Monday can suppress a WF wire on Tuesday. Breaks the "first victim pays" model.</td>
+    </tr>
+    <tr>
+      <td><strong>SWIFT sanctions screening</strong></td>
+      <td>OFAC, UN, EU sanctions lists</td>
+      <td>All outbound international wires screened before release. Compliance hard stop independent of fraud scoring.</td>
+    </tr>
+    <tr>
+      <td><strong>SWIFT gpi</strong></td>
+      <td>End-to-end payment tracking + recall</td>
+      <td>WF can see exactly where a wire is in the correspondent chain. Confirmed post-release fraud triggers gpi recall notifying every bank in the chain simultaneously — dramatically improves recovery odds vs. legacy recall.</td>
+    </tr>
+    <tr>
+      <td><strong>BEC domain / phishing intel</strong></td>
+      <td>Known BEC domains, lookalike domains, spoofed executive email patterns</td>
+      <td>WF maintains reportphish@wellsfargo.com intake. Client-reported suspicious wire instruction emails → domain extracted → checked against feed → pending wires citing that domain get elevated scoring weight.</td>
+    </tr>
+    <tr>
+      <td><strong>FBI IC3 / FinCEN</strong></td>
+      <td>Law enforcement coordination, SAR filing, wire recall via Kill Chain</td>
+      <td>Confirmed BEC events trigger SAR filing within regulatory window. FBI Financial Fraud Kill Chain enables wire recalls when receiving bank is uncooperative on normal recall channels. IC3 complaint data feeds back into IFM threat intel.</td>
+    </tr>
+    <tr>
+      <td><strong>WF 1-in-7 global footprint</strong></td>
+      <td>Deep SWIFT beneficiary reputation database</td>
+      <td>WF processes approximately 1-in-7 cross-border transactions globally. An account appearing in even one suspicious transaction across that volume gets flagged rapidly — giving WF's beneficiary reputation data unusual depth relative to peers.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr/>
+
+<!-- ══ BEC END-TO-END ══ -->
+
+<h2 id="bec">10. BEC Attack Pattern — End-to-End</h2>
+
+<p>How a Business Email Compromise attack flows through WF's commercial fraud stack — and where each tier intercepts it.</p>
+
+<table>
+  <thead><tr><th>Day</th><th>Attacker action</th><th>WF detection layer</th><th>Signal</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Day 1</td>
+      <td>Research company on LinkedIn. Identify CFO, treasury contact, key vendors.</td>
+      <td>None — external reconnaissance</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td>Day 3</td>
+      <td>Register lookalike domain (vendorcorp<strong>-llc</strong>.com vs vendorcorpllc.com). Set up email account.</td>
+      <td>Tier 7 — BEC domain intel may flag if domain matches known BEC pattern</td>
+      <td>Domain registered within 30 days, lookalike pattern</td>
+    </tr>
+    <tr>
+      <td>Day 5</td>
+      <td>Send email to AP manager: "Our banking details have changed. Wire to new account. Process today. Do not call to verify."</td>
+      <td>Pre-IFM email interceptor (proposed) · Tier 7 domain feed</td>
+      <td>Urgency language, account-change + wire combination, new domain</td>
+    </tr>
+    <tr>
+      <td>Day 5, 2pm</td>
+      <td>AP manager logs into Vantage, initiates wire to new beneficiary account.</td>
+      <td>Tier 2 Gate 5 — new beneficiary triggers mandatory Dual Custody + elevated IFM weight</td>
+      <td>First-time beneficiary flag</td>
+    </tr>
+    <tr>
+      <td>Day 5, 2pm</td>
+      <td>Wire submitted to IFM.</td>
+      <td>Tier 3 — BEC module scores: new beneficiary (high) + amount spike (medium) + instruction timing (medium)</td>
+      <td>Composite score: 780 → hard hold</td>
+    </tr>
+    <tr>
+      <td>Day 5, 2:15pm</td>
+      <td>—</td>
+      <td>Tier 4 — WF fraud ops calls treasurer's pre-registered number (not the number on the wire instruction)</td>
+      <td>Treasurer denies wire instruction — fraud confirmed</td>
+    </tr>
+    <tr>
+      <td>Day 5, 2:20pm</td>
+      <td>—</td>
+      <td>Tier 7 — Beneficiary account written to FS-ISAC consortium + WF internal Redis blocklist</td>
+      <td>Other FS-ISAC members protected within hours</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="panel panel-warning">
+  <div class="panel-title">When the attack succeeds</div>
+  The attack succeeds when: (a) the company does not have a beneficiary whitelist configured (Gate 5 is weakened), (b) the treasurer approves the Dual Custody request without out-of-band verification, and (c) the IFM score falls below the hold threshold because the amount is within normal range and the session is clean. This is why the Pre-IFM email interceptor — catching the fraudulent instruction before the treasurer ever opens the payment screen — is the highest-leverage defensive addition to the current stack.
+</div>
+
+<hr/>
+
+<!-- ══ VANTAGE BEYOND PAYMENTS ══ -->
+
+<h2 id="vantage">11. Vantage &amp; CEO Portal — Beyond Payment Initiation</h2>
+
+<div class="panel panel-info">
+  <div class="panel-title">Common misconception</div>
+  Vantage and CEO Mobile are not simply payment initiation portals. Payment initiation is one module out of many. This distinction matters critically for fraud: an ATO attacker who compromises Vantage credentials gains access to the company's full treasury operations, not just the ability to send a wire.
+</div>
+
+<table>
+  <thead><tr><th>Module</th><th>What the treasurer uses it for</th><th>Fraud relevance</th></tr></thead>
+  <tbody>
+    <tr><td>Liquidity &amp; ZBA management</td><td>Real-time balances, sweep structures, intraday position</td><td>Attacker identifies exactly how much is available and in which accounts before initiating fraud</td></tr>
+    <tr><td>Payment initiation</td><td>Wire, ACH, RTP, FedNow, check, internal transfers</td><td>Primary fraud target — all payment types in one surface</td></tr>
+    <tr><td>Fraud Manager</td><td>ACH Fraud Filter, Positive Pay exceptions, Payee Validation</td><td>Attacker can disable or modify client-side fraud controls from within Vantage</td></tr>
+    <tr><td>Receivables</td><td>Lockbox reporting, ACH reconciliation, remittance matching</td><td>Attacker can study incoming payment patterns to understand company's counterparty relationships</td></tr>
+    <tr><td>Reporting &amp; statements</td><td>BAI2, SWIFT MT940, full transaction history export</td><td>Provides attacker with complete behavioural baseline — allows them to mimic normal transaction patterns</td></tr>
+    <tr><td>Trade finance</td><td>Letters of credit, documentary collections, trade loans</td><td>Larger attack surface for sophisticated nation-state or organized crime actors</td></tr>
+  </tbody>
+</table>
+
+<h3>CEO Mobile primary use cases</h3>
+<ul>
+  <li><strong>Dual Custody approvals</strong> — approver receives push notification, reviews wire details, approves with biometric + RSA token from their phone. This is the primary mobile use case, not payment initiation.</li>
+  <li><strong>ACH Fraud Filter &amp; Positive Pay exceptions</strong> — treasurer reviews and acts on pay/return decisions in the Vantage Tasks hub from mobile before the 8am PT ACH deadline.</li>
+  <li><strong>Balance and position monitoring</strong> — real-time balance check, threshold alerts (e.g. operating account below $500k).</li>
+  <li><strong>Security alerts</strong> — WF fraud and security alerts pushed to the app; client acknowledges or escalates directly.</li>
+</ul>
+
+<hr/>
+<p style="font-size:11px;color:#97A0AF;text-align:center;margin-top:32px;">
+  Wells Fargo Commercial Fraud Detection · 7-Tier Architecture · Fraud Engineering Reference<br/>
+  This document is confidential and intended for internal use only. March 2026.
+</p>
+
+</body>
+</html>
