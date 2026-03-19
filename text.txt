@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Fraud Engineering Wiki — Master Index</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+         font-size: 14px; line-height: 1.7; color: #172B4D; background: #fff;
+         padding: 40px; max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 28px; font-weight: 700; color: #0052CC; margin-bottom: 6px; }
+  h2 { font-size: 18px; font-weight: 700; color: #0052CC; margin: 28px 0 10px;
+       padding-bottom: 5px; border-bottom: 2px solid #0052CC; }
+  h3 { font-size: 14px; font-weight: 700; color: #172B4D; margin: 14px 0 6px; }
+  p  { margin-bottom: 10px; font-size: 13px; }
+  hr { border: none; border-top: 1px solid #DFE1E6; margin: 28px 0; }
+
+.page-meta { background: #F4F5F7; border-radius: 4px; padding: 12px 16px;
+margin-bottom: 24px; font-size: 12px; color: #5E6C84; }
+.page-meta span { margin-right: 20px; }
+
+.badge { display:inline-block;padding:2px 8px;border-radius:3px;
+font-size:11px;font-weight:700;text-transform:uppercase; }
+.badge-blue   { background:#DEEBFF;color:#0747A6; }
+.badge-purple { background:#EAE6FF;color:#403294; }
+.badge-green  { background:#E3FCEF;color:#006644; }
+.badge-amber  { background:#FFFAE6;color:#974F0C; }
+
+.panel { border-radius:4px;padding:12px 16px;margin:14px 0;border-left:4px solid; }
+.panel-info   { background:#DEEBFF;border-color:#0052CC; }
+.panel-title  { font-weight:700;font-size:12px;margin-bottom:4px;color:#0052CC; }
+
+/* Space cards */
+.space-grid { display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0; }
+.space-card { border-radius:8px;border:1px solid #DFE1E6;padding:20px;
+background:#fff;transition:box-shadow .15s; }
+.space-card:hover { box-shadow:0 2px 12px rgba(0,82,204,.12); }
+.space-card-header { display:flex;align-items:center;gap:10px;margin-bottom:10px; }
+.space-icon { width:36px;height:36px;border-radius:8px;display:flex;
+align-items:center;justify-content:center;font-size:18px;flex-shrink:0; }
+.icon-blue   { background:#DEEBFF; }
+.icon-purple { background:#EAE6FF; }
+.space-card h3 { font-size:14px;font-weight:700;margin:0;color:#0052CC; }
+.space-card .desc { font-size:12px;color:#5E6C84;margin-bottom:12px; }
+.child-list  { list-style:none;margin:0;padding:0; }
+.child-list li { font-size:12px;padding:5px 0;border-bottom:1px solid #F4F5F7;
+display:flex;align-items:center;gap:6px; }
+.child-list li:last-child { border-bottom:none; }
+.child-list .page-icon { font-size:13px; }
+.child-list a { color:#0052CC;text-decoration:none;font-weight:500; }
+.child-list a:hover { text-decoration:underline; }
+.child-list .tag { font-size:10px;color:#5E6C84;margin-left:auto; }
+
+/* Coverage map */
+.coverage-table { width:100%;border-collapse:collapse;font-size:12px;margin:14px 0; }
+.coverage-table th { background:#0052CC;color:#fff;padding:8px 12px;text-align:left;font-weight:700; }
+.coverage-table td { padding:8px 12px;border-bottom:1px solid #DFE1E6;vertical-align:top; }
+.coverage-table tr:nth-child(even) { background:#F4F5F7; }
+.dot-yes  { color:#00875A;font-weight:700; }
+.dot-part { color:#FF8B00;font-weight:700; }
+.dot-no   { color:#DE350B;font-weight:700; }
+
+/* Quick ref */
+.qr-grid { display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0; }
+.qr-card { background:#F4F5F7;border-radius:6px;padding:12px;font-size:12px; }
+.qr-card strong { display:block;margin-bottom:4px;font-size:12px;color:#172B4D; }
+.qr-card span   { color:#5E6C84;font-size:11px; }
+</style>
+
+</head>
+<body>
+
+<h1>Fraud Engineering Wiki</h1>
+<p style="font-size:15px;color:#5E6C84;margin-bottom:14px;">Master index — commercial fraud detection reference + hackathon project</p>
+
+<div class="page-meta">
+  <span><strong>Space:</strong> Fraud Engineering</span>
+  <span><strong>Team:</strong> ACH · Wire · FedNow · Login Fraud</span>
+  <span><strong>Stack:</strong> Java / Spring Boot · Python · Actimize IFM</span>
+  <span><strong>Last updated:</strong> March 2026</span>
+</div>
+
+<div class="panel panel-info">
+  <div class="panel-title">About this wiki space</div>
+  This space covers two related bodies of work: (1) a deep-dive reference on how Wells Fargo deploys Actimize IFM for commercial banking fraud detection across all channels and tiers, and (2) the hackathon proposal for a Pre-IFM Intercept Layer that reduces IFM call volume, meets FedNow sub-second SLA, and enriches IFM's scoring payload with locally-computed features.
+</div>
+
+<h2>Pages in this space</h2>
+
+<div class="space-grid">
+
+  <div class="space-card">
+    <div class="space-card-header">
+      <div class="space-icon icon-blue">🏦</div>
+      <h3>WF Commercial Fraud — 7-Tier Architecture</h3>
+    </div>
+    <p class="desc">Full reference on how WF deploys Actimize IFM for commercial clients. Covers the complete detection stack from origination channels through external intel, with WF-specific product names, controls, and decision tiers.</p>
+    <ul class="child-list">
+      <li><span class="page-icon">📄</span><a href="wf_commercial_fraud_flows_confluence.html">WF Commercial Fraud Flows</a><span class="tag">Reference</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#tier1">Tier 1 — Origination channels</a><span class="tag">Vantage · CEO Mobile · ERP · API</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#tier2">Tier 2 — Vantage entitlement controls</a><span class="tag">Gates 1–5</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#tier3">Tier 3 — IFM scoring engine</a><span class="tag">BEC · ACH · ATO · Positive Pay</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#tier4">Tier 4 — Decision engine</a><span class="tag">Score tiers · SWIFT recall</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#tier5">Tier 5 — Fraud Manager</a><span class="tag">ACH Filter · Positive Pay · Perfect Receivables</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#tier6">Tier 6 — Entity profile</a><span class="tag">Baselines · beneficiary registry</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#tier7">Tier 7 — External intel</a><span class="tag">FS-ISAC · SWIFT · FBI IC3</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#bec">BEC attack pattern — end-to-end</a><span class="tag">Attack walkthrough</span></li>
+      <li><span class="page-icon">↳</span><a href="wf_commercial_fraud_flows_confluence.html#vantage">Vantage beyond payment initiation</a><span class="tag">Full portal capability</span></li>
+    </ul>
+  </div>
+
+  <div class="space-card">
+    <div class="space-card-header">
+      <div class="space-icon icon-purple">⚡</div>
+      <h3>Pre-IFM Intercept Layer — Hackathon Proposal</h3>
+    </div>
+    <p class="desc">Design and architecture for a lightweight pre-scoring layer that sits between OFAC screening and the IFM call. Reduces IFM call volume ~40% on ACH, meets FedNow sub-second SLA for clean payments, and enriches remaining IFM calls with 8 locally-computed features.</p>
+    <ul class="child-list">
+      <li><span class="page-icon">📄</span><a href="pre_ifm_intercept_confluence.html">Pre-IFM Intercept Layer</a><span class="tag">Proposal</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#overview">Problem statement</a><span class="tag">Cost · latency · signal quality</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#gate-a">Gate A — Hard block rules</a><span class="tag">ABA · Redis blocklist · velocity</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#gate-b">Gate B — Signal enrichment</a><span class="tag">8 features · enriched IFM payload</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#gate-c">Gate C — ML pre-scorer</a><span class="tag">XGBoost · FastAPI · SHAP</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#routing">Routing decision logic</a><span class="tag">Skip · standard · pre-alert</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#rail-specific">Rail-specific notes</a><span class="tag">FedNow · ACH · SWIFT</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#implementation">Implementation guide</a><span class="tag">Spring Boot structure · config</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#roi">ROI &amp; business case</a><span class="tag">Cost reduction model</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#demo">Hackathon demo script</a><span class="tag">3 scenarios · 4 min</span></li>
+      <li><span class="page-icon">↳</span><a href="pre_ifm_intercept_confluence.html#risks">Risk register</a><span class="tag">6 risks · mitigations</span></li>
+    </ul>
+  </div>
+
+</div>
+
+<hr/>
+
+<h2>Coverage map</h2>
+<p>What each document covers across the fraud domain.</p>
+
+<table class="coverage-table">
+  <thead>
+    <tr>
+      <th>Topic</th>
+      <th>WF Flows doc</th>
+      <th>Pre-IFM doc</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Vantage / CEO portal capabilities</td><td class="dot-yes">✔ Full</td><td class="dot-no">—</td><td>Tiers 1–2 + Vantage section</td></tr>
+    <tr><td>Actimize IFM scoring modules</td><td class="dot-yes">✔ Full</td><td class="dot-part">◑ Referenced</td><td>Tier 3 in WF doc; Pre-IFM doc explains what IFM does not score</td></tr>
+    <tr><td>BEC attack pattern</td><td class="dot-yes">✔ Full</td><td class="dot-part">◑ Referenced</td><td>End-to-end walkthrough in WF doc; Pre-IFM doc addresses pre-wire gap</td></tr>
+    <tr><td>ACH batch anomaly detection</td><td class="dot-yes">✔ Tier 3</td><td class="dot-yes">✔ Gate A + B + C</td><td>Both documents cover ACH — WF doc is IFM-side, Pre-IFM doc is pre-IFM-side</td></tr>
+    <tr><td>FedNow / RTP latency</td><td class="dot-part">◑ Mentioned</td><td class="dot-yes">✔ Full</td><td>FedNow SLA design is central to Pre-IFM architecture</td></tr>
+    <tr><td>SWIFT / international wire</td><td class="dot-yes">✔ Full</td><td class="dot-yes">✔ Rail-specific section</td><td>Both documents cover SWIFT</td></tr>
+    <tr><td>Redis velocity / blocklist</td><td class="dot-no">—</td><td class="dot-yes">✔ Gate A</td><td>Pre-IFM doc includes full Java code examples</td></tr>
+    <tr><td>XGBoost pre-scorer</td><td class="dot-no">—</td><td class="dot-yes">✔ Gate C</td><td>Python FastAPI + SHAP in Pre-IFM doc</td></tr>
+    <tr><td>FS-ISAC / external intel</td><td class="dot-yes">✔ Tier 7</td><td class="dot-part">◑ Referenced</td><td>Detailed in WF doc Tier 7</td></tr>
+    <tr><td>Fraud Manager / Positive Pay</td><td class="dot-yes">✔ Tier 5</td><td class="dot-no">—</td><td>Client-facing tools covered in WF doc only</td></tr>
+    <tr><td>Decision engine / score tiers</td><td class="dot-yes">✔ Tier 4</td><td class="dot-yes">✔ Routing section</td><td>WF doc covers IFM decision tiers; Pre-IFM doc covers pre-score routing</td></tr>
+    <tr><td>Spring Boot implementation</td><td class="dot-no">—</td><td class="dot-yes">✔ Full</td><td>Project structure + config in Pre-IFM doc</td></tr>
+    <tr><td>Risk register</td><td class="dot-no">—</td><td class="dot-yes">✔ 6 risks</td><td>Pre-IFM doc; covers false negatives, drift, regulatory exposure</td></tr>
+    <tr><td>Hackathon demo script</td><td class="dot-no">—</td><td class="dot-yes">✔ 3 scenarios</td><td>Pre-IFM doc section 11</td></tr>
+  </tbody>
+</table>
+
+<hr/>
+
+<h2>Quick reference</h2>
+
+<div class="qr-grid">
+  <div class="qr-card">
+    <strong>Key WF product names</strong>
+    <span>Vantage® (portal) · CEO® (legacy desktop) · CEO Mobile · Fraud Manager · ACH Fraud Filter · Positive Pay · Payee Validation · Perfect Receivables®</span>
+  </div>
+  <div class="qr-card">
+    <strong>IFM score → WF action</strong>
+    <span>0–300 auto-release · 300–550 Fraud Manager queue · 550–750 ops callback · 750–900 hard hold · 900–1000 block + SWIFT recall</span>
+  </div>
+  <div class="qr-card">
+    <strong>Pre-IFM routing</strong>
+    <span>Pre-score &lt;200 skip IFM · 200–600 standard IFM + enriched · &gt;600 IFM + analyst pre-alert · Gate A block never reaches IFM</span>
+  </div>
+  <div class="qr-card">
+    <strong>ACH Fraud Filter deadline</strong>
+    <span>Pay/return decision required by <strong>8:00am PT</strong> on the banking day following receipt. Late = debit processes regardless.</span>
+  </div>
+  <div class="qr-card">
+    <strong>Dual Custody bypass signals</strong>
+    <span>Same IP/device on initiator + approver · approval within milliseconds · approver first-ever login on new device to approve one transaction</span>
+  </div>
+  <div class="qr-card">
+    <strong>Top BEC signals in IFM</strong>
+    <span>First-time beneficiary · account change + wire within 24hr · amount 3σ+ above baseline · lookalike beneficiary name · FS-ISAC blocklist hit</span>
+  </div>
+</div>
+
+<hr/>
+<p style="font-size:11px;color:#97A0AF;text-align:center;margin-top:24px;">
+  Fraud Engineering Wiki · Master Index · March 2026 · Internal use only
+</p>
+
+</body>
+</html>
