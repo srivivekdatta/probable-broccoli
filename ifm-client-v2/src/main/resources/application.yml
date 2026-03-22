@@ -1,0 +1,102 @@
+# =============================================================================
+# IFM SOAP Async Client — application.yml
+# Spring Boot 3.x
+# =============================================================================
+
+spring:
+  application:
+    name: ifm-soap-client
+
+# =============================================================================
+# IFM Connection
+# =============================================================================
+ifm:
+  endpoint:
+    url: http://${IFM_AIS_HOST:localhost}:${IFM_AIS_PORT:2347}/eh/service/EventHandlerService
+  ssl:
+    enabled: ${IFM_SSL_ENABLED:false}
+    keystore-path: ${IFM_KEYSTORE_PATH:}
+    keystore-password: ${IFM_KEYSTORE_PASSWORD:}
+    truststore-path: ${IFM_TRUSTSTORE_PATH:}
+    truststore-password: ${IFM_TRUSTSTORE_PASSWORD:}
+  auth:
+    token: ${IFM_AUTH_TOKEN:}
+    header-name: ${IFM_AUTH_HEADER:Authorization}
+  timeouts:
+    connect-ms: ${IFM_CONNECT_TIMEOUT_MS:3000}
+    receive-ms: ${IFM_RECEIVE_TIMEOUT_MS:8000}
+    # Slightly above receive-ms — lets CXF timeout first, then we catch it
+    async-timeout-ms: ${IFM_ASYNC_TIMEOUT_MS:9000}
+  retry:
+    cron: "0 0 2 * * *"   # 2 AM daily — adjust to your off-peak window
+
+# =============================================================================
+# Thread Pool Sizing — tuned for 150 TPS
+#
+# Math: threads_needed = TPS × avg_response_seconds
+#   150 TPS × 0.3s avg = 45 threads steady state
+#   2× spike headroom  = 90 threads total
+#   Split across 3 rails proportionally.
+#
+# FedNow gets most threads + smallest queue (fail-fast beats queue buildup
+# when FedNow SLA is 20s end-to-end).
+# =============================================================================
+  thread-pool:
+    ach:
+      core-size: 30
+      max-size: 60
+      queue-capacity: 300
+      keep-alive-seconds: 60
+    wire:
+      core-size: 20
+      max-size: 40
+      queue-capacity: 200
+      keep-alive-seconds: 60
+    fednow:
+      core-size: 40
+      max-size: 80
+      queue-capacity: 150     # Intentionally small — surface pressure early
+      keep-alive-seconds: 30
+
+# =============================================================================
+# Resilience4j — Retry config for OFFLINE replay only.
+# Real-time path does NOT retry inline.
+# No CircuitBreaker — FedNow cannot be skipped.
+# =============================================================================
+resilience4j:
+  retry:
+    instances:
+      ifm-retry-ach:
+        max-attempts: 3
+        wait-duration: 2h
+        retry-exceptions:
+          - java.net.ConnectException
+          - java.net.SocketTimeoutException
+      ifm-retry-wire:
+        max-attempts: 3
+        wait-duration: 2h
+        retry-exceptions:
+          - java.net.ConnectException
+          - java.net.SocketTimeoutException
+      ifm-retry-fednow:
+        max-attempts: 3
+        wait-duration: 2h
+        retry-exceptions:
+          - java.net.ConnectException
+          - java.net.SocketTimeoutException
+
+# =============================================================================
+# Actuator / Metrics
+# =============================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      environment: ${ENVIRONMENT:local}
