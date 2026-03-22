@@ -1,0 +1,103 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.2.3'
+    id 'io.spring.dependency-management' version '1.1.4'
+}
+
+group = 'com.example'
+version = '1.0.0-SNAPSHOT'
+sourceCompatibility = '17'
+
+configurations {
+    compileOnly { extendsFrom annotationProcessor }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    cxfVersion = '4.0.3'   // CXF 4.x required for Jakarta EE / Spring Boot 3.x
+                            // CXF 3.x uses javax — will NOT work with Boot 3.x
+}
+
+dependencies {
+
+    // ── Spring Boot ───────────────────────────────────────────────────────────
+    implementation 'org.springframework.boot:spring-boot-starter'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // ── CXF — MUST be 4.x for Jakarta EE (Spring Boot 3.x) ──────────────────
+    // CXF 4.x migrated from javax.* → jakarta.*
+    // If you use CXF 3.x here you will get ClassNotFoundExceptions at runtime
+    implementation "org.apache.cxf:cxf-spring-boot-starter-jaxws:${cxfVersion}"
+    implementation "org.apache.cxf:cxf-rt-transports-http:${cxfVersion}"
+    implementation "org.apache.cxf:cxf-rt-features-logging:${cxfVersion}"
+
+    // ── Resilience4j — already in your project, keeping align with Boot 3.x ──
+    // Remove these if you manage Resilience4j versions centrally elsewhere.
+    // We only use Retry here (no CircuitBreaker for FedNow).
+    implementation 'io.github.resilience4j:resilience4j-spring-boot3:2.2.0'
+    implementation 'io.github.resilience4j:resilience4j-micrometer:2.2.0'
+
+    // ── Metrics ───────────────────────────────────────────────────────────────
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+
+    // ── Lombok ────────────────────────────────────────────────────────────────
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // ── Jackson (for retry serialization) ────────────────────────────────────
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+
+    // ── Test ──────────────────────────────────────────────────────────────────
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.mockito:mockito-core'
+    testImplementation 'org.assertj:assertj-core'
+}
+
+// ─── WSDL2Java Code Generation ───────────────────────────────────────────────
+// Step 1: Download WSDL from AIS:
+//   http://[AIS_HOST]:[WS_PORT]/eh/service/EventHandlerService?wsdl
+//   Save to: src/main/resources/wsdl/EventHandlerService.wsdl
+//
+// Step 2: Run:  ./gradlew generateCodeFromWsdl
+//
+// Step 3: Generated stubs land in build/generated-sources/cxf/
+//         Package: com.example.ifm.generated
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies {
+        classpath "org.apache.cxf:cxf-codegen-gradle:4.0.3"
+    }
+}
+
+apply plugin: 'org.apache.cxf.cxf-codegen'
+
+cxf {
+    wsdl2java {
+        wsdlsToGenerate = [
+            [
+                '-b', "${projectDir}/src/main/resources/wsdl/bindings.xml",
+                '-p', 'com.example.ifm.generated',
+                '-autoNameResolution',
+                '-verbose',
+                "${projectDir}/src/main/resources/wsdl/EventHandlerService.wsdl"
+            ]
+        ]
+        generatedSourceDir = "${buildDir}/generated-sources/cxf"
+    }
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir "${buildDir}/generated-sources/cxf"
+        }
+    }
+}
+
+test {
+    useJUnitPlatform()
+}

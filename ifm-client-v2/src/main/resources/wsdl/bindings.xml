@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    bindings.xml — JAX-WS binding customization for IFM EventHandlerService
+    =========================================================================
+    - Async mapping OFF — we use CompletableFuture wrapper (Option B)
+    - Wrapper style ON — cleaner generated method signatures
+    - Jakarta namespace — required for Spring Boot 3.x / CXF 4.x
+
+    Location: src/main/resources/wsdl/bindings.xml
+-->
+<jaxws:bindings
+        xmlns:jaxws="https://java.sun.com/xml/ns/jaxws"
+        xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+        wsdlLocation="EventHandlerService.wsdl">
+
+    <jaxws:bindings>
+        <!-- Option A async had issues — keeping false intentionally -->
+        <jaxws:enableAsyncMapping>false</jaxws:enableAsyncMapping>
+        <jaxws:enableWrapperStyle>true</jaxws:enableWrapperStyle>
+        <jaxws:enableMIMEContent>false</jaxws:enableMIMEContent>
+    </jaxws:bindings>
+
+    <jaxws:bindings node="wsdl:definitions/wsdl:portType[@name='EHProxy']">
+        <jaxws:class name="IFMEventHandlerPort"/>
+    </jaxws:bindings>
+
+</jaxws:bindings>

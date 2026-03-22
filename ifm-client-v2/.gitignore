@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Generated stubs — never commit (regenerate from WSDL)
+build/generated-sources/
+
+# WSDL — add your local copy but gitignore is set to exclude it.
+# Commit the WSDL once downloaded from AIS.
+# Remove this line if your team wants it in source control:
+# src/main/resources/wsdl/EventHandlerService.wsdl
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.class
+
+# Secrets
+application-local.yml
+application-prod.yml
+*.jks
+*.p12
+*.pem
+*.key
+
+# OS
+.DS_Store
+Thumbs.db
