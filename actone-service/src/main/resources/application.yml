@@ -1,0 +1,115 @@
+# =============================================================================
+# ActOne Case Management Service — application.yml
+# Spring Boot 3.x | MongoDB | Kafka
+# =============================================================================
+
+spring:
+  application:
+    name: actone-service
+
+  # ── MongoDB ─────────────────────────────────────────────────────────────────
+  data:
+    mongodb:
+      uri: mongodb://${MONGO_USER:actone}:${MONGO_PASSWORD:actone}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DATABASE:actone_cases}?authSource=admin
+      auto-index-creation: false   # indexes managed explicitly in MongoConfig
+
+  # ── Kafka ────────────────────────────────────────────────────────────────────
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: actone-case-ingest
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.example.actone.domain.event"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: "com.example.actone.domain.event.FraudAlertEvent"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 1
+
+  # ── Jackson ───────────────────────────────────────────────────────────────────
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+# =============================================================================
+# ActOne Application Properties
+# =============================================================================
+actone:
+  kafka:
+    alerts-topic: ${KAFKA_ALERTS_TOPIC:fraud.alerts.created}
+    resolved-topic: ${KAFKA_RESOLVED_TOPIC:fraud.cases.resolved}
+    dlt-topic: ${KAFKA_DLT_TOPIC:fraud.alerts.created-dlt}
+    concurrency: ${KAFKA_CONSUMER_CONCURRENCY:3}
+  enrichment:
+    idb-base-url: ${IDB_BASE_URL:http://localhost:8081}
+    connect-timeout-ms: ${IDB_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${IDB_READ_TIMEOUT_MS:5000}
+
+# =============================================================================
+# Resilience4j
+# =============================================================================
+resilience4j:
+  circuitbreaker:
+    instances:
+      idb-enrichment:
+        sliding-window-size: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+        register-health-indicator: true
+  timelimiter:
+    instances:
+      idb-enrichment:
+        timeout-duration: 4500ms
+  retry:
+    instances:
+      idb-enrichment:
+        max-attempts: 3
+        wait-duration: 100ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        randomized-wait-factor: 0.2
+        retry-exceptions:
+          - java.net.ConnectException
+          - java.net.SocketTimeoutException
+          - org.springframework.web.client.ResourceAccessException
+
+# =============================================================================
+# Actuator / Metrics
+# =============================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      environment: ${ENVIRONMENT:local}
+
+# =============================================================================
+# Server
+# =============================================================================
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring.lifecycle.timeout-per-shutdown-phase: 30s
